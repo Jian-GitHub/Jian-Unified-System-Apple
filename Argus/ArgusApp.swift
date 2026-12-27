@@ -105,7 +105,7 @@ final class Argus {
 
     // MARK: 去处
 
-    /// 点开通知：argus://servers/3、argus://services/5、argus://incidents、argus://settings。
+    /// 点开通知：argus://servers/3、argus://services/5、argus://traffic、argus://incidents、argus://settings。
     func open(_ url: URL) {
         guard url.scheme == "argus" else { return }
         let id = Int(url.lastPathComponent)
@@ -113,6 +113,7 @@ final class Argus {
         case "servers": (section, paths[.servers]) = (.servers, id.map { [.server($0)] } ?? [])
         case "services": (section, paths[.services]) = (.services, id.map { [.service($0)] } ?? [])
         case "incidents": (section, paths[.incidents]) = (.incidents, id.map { [.incident($0)] } ?? [])
+        case "traffic": (section, paths[.traffic]) = (.traffic, [])
         case "settings": section = .settings
         default: break
         }

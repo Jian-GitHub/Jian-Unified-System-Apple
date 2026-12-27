@@ -1,7 +1,8 @@
-"""从 simctl 的清单里挑一台 iPhone：系统最新、名字里带 Pro 的优先。"""
-import json, sys
+"""从 simctl 的清单里挑一台手机，系统取最新的：phone.py "Pro$" 给出名字对得上的那台的 udid。"""
+import json, re, sys
 
-found = [(runtime, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"])
+found = [(runtime, d["name"], d["udid"])
          for runtime, devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime
          for d in devices if d["name"].startswith("iPhone")]
-print(max(found)[3])
+print("\n".join(f"{r.split('.')[-1]}  {n}" for r, n, _ in sorted(found)), file=sys.stderr)
+print(max(x for x in found if re.search(sys.argv[1], x[1]))[2])

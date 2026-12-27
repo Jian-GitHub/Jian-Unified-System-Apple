@@ -20,8 +20,10 @@ jobs:
             -derivedDataPath build -quiet
       - name: 单元测试
         run: |
-          PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py)
-          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+          xcrun simctl list devices available -j > devices.json
+          echo "PHONE=$(python3 tools/phone.py 'Pro$' < devices.json)" >> "$GITHUB_ENV"
+          echo "FOLD=$(python3 tools/phone.py 'Duo' < devices.json)" >> "$GITHUB_ENV"
+          PHONE=$(python3 tools/phone.py 'Pro$' < devices.json 2>/dev/null)
           xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusTests
       - name: 界面测试与截图
         run: |
@@ -29,10 +31,12 @@ jobs:
           python3 tools/mock.py &
           export TEST_RUNNER_SHOTS="$PWD/shots"
           one() {
-            TEST_RUNNER_SHOT_NAME="$1-$2" TEST_RUNNER_SHOT_LANG="$1" TEST_RUNNER_SHOT_LOOK="$2" \
-              xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusUITests
+            TEST_RUNNER_SHOT_NAME="$1-$2-$4" TEST_RUNNER_SHOT_LANG="$1" TEST_RUNNER_SHOT_LOOK="$2" \
+              xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$3" -derivedDataPath build -only-testing:ArgusUITests
           }
-          one zh-Hans light && one en dark && one ja light && one ko dark
+          failed=0
+          for run in "zh-Hans light $PHONE bar" "en dark $PHONE bar" "ja light $FOLD fold" "ko dark $FOLD fold"; do one $run || failed=1; done
+          exit $failed
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: shots, path: "shots", if-no-files-found: ignore }

@@ -25,10 +25,15 @@ final class ArgusUITests: XCTestCase {
         try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
     }
 
+    /// 走通知点开的那条路：标签栏在折叠屏上会跑到侧面，网址不会。
+    @MainActor
+    private func go(_ page: String) {
+        XCUIDevice.shared.system.open(URL(string: "argus://\(page)")!)
+    }
+
     @MainActor
     func testEveryPage() throws {
         let app = launch()
-        let tabs = app.tabBars.buttons
         let first = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch
         XCTAssert(first.waitForExistence(timeout: 30))
         try shoot("1-servers")
@@ -37,14 +42,14 @@ final class ArgusUITests: XCTestCase {
         app.swipeUp()
         try shoot("3-server-curves")
 
-        tabs.element(boundBy: 1).tap()
+        go("services")
         try shoot("4-services")
         app.buttons.matching(NSPredicate(format: "label CONTAINS '%'")).firstMatch.tap()
         try shoot("5-service")
         app.swipeUp()
         try shoot("6-service-latency")
 
-        tabs.element(boundBy: 2).tap()
+        go("traffic")
         try shoot("7-traffic")
         app.swipeUp()
         app.swipeUp()
@@ -52,12 +57,12 @@ final class ArgusUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS '→'")).firstMatch.tap()
         try shoot("9-edge")
 
-        tabs.element(boundBy: 3).tap()
+        go("incidents")
         try shoot("a-incidents")
         app.scrollViews.buttons.firstMatch.tap()
         try shoot("b-incident")
 
-        tabs.element(boundBy: 4).tap()
+        go("settings")
         try shoot("c-settings")
     }
 
@@ -65,7 +70,7 @@ final class ArgusUITests: XCTestCase {
     func testSignedOut() throws {
         let app = launch(key: "stale")
         XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
-        XCTAssertEqual(app.tabBars.count, 0)
+        XCTAssertEqual(app.buttons.count, 1)
         try shoot("0-welcome")
     }
 }
