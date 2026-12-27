@@ -1,4 +1,5 @@
-# Argus：每次推送都编译、测试，在直板与折叠两种屏上走一遍界面并截图；都过了，发布一个没签名的安装包（装的时候用自己的 Apple ID 签）。
+# Argus：每次推送都编译、测试，走一遍界面并截图；都过了，发布一个没签名的安装包（装的时候用自己的 Apple ID 签）。
+# 折叠屏的模拟器只在 Xcode 27 的机器上有，那种机器少、常常排不上，所以只在手动运行时才走折叠屏。
 name: argus
 on:
   push: { branches: [main], paths-ignore: ["**.md"] }
@@ -24,20 +25,18 @@ jobs:
         with: { name: ipa, path: Argus.ipa }
 
   screens:
-    runs-on: xcode-27
+    runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { shape: bar, phone: "Pro$", light: zh-Hans, dark: en }
-          - { shape: fold, phone: "Duo", light: ja, dark: ko }
+        shape: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["bar","fold"]' || '["bar"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: 编译
         run: |
-          PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py '${{ matrix.phone }}')
+          PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py '${{ matrix.shape == 'fold' && 'Duo' || 'Pro$' }}')
           echo "PHONE=$PHONE" >> "$GITHUB_ENV"
           xcrun simctl boot "$PHONE" &
           xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination 'generic/platform=iOS Simulator' -derivedDataPath build -quiet
@@ -55,7 +54,7 @@ jobs:
             TEST_RUNNER_SHOT_NAME="$1-$2-${{ matrix.shape }}" TEST_RUNNER_SHOT_LANG="$1" \
               xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusUITests
           }
-          one ${{ matrix.light }} light && one ${{ matrix.dark }} dark
+          one ${{ matrix.shape == 'fold' && 'ja' || 'zh-Hans' }} light && one ${{ matrix.shape == 'fold' && 'ko' || 'en' }} dark
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: "shots-${{ matrix.shape }}", path: shots, if-no-files-found: ignore }
