@@ -39,4 +39,13 @@ open JUS.xcodeproj
 
 ## 装到手机上
 
-免费的 Apple ID 可以给自己的手机签名，签名 7 天到期，到期前要续。用 AltStore、SideStore 或 Sideloadly 打开 `Argus.ipa` 即可。
+免费的 Apple ID 可以给自己的手机签名：签名 7 天到期，同时最多装 3 个这样的应用（AltStore 自己算一个）。
+用 [AltStore Classic](https://altstore.io) 装，第一次要一台电脑，之后可以只靠手机续签。
+
+1. 在 Mac 上装 AltServer，数据线连上 iPhone 并信任这台电脑；菜单栏的 AltServer 里选 Install AltStore，用 Apple ID 登录。
+2. iPhone 上：设置 → 通用 → VPN 与设备管理，信任自己的 Apple ID；设置 → 隐私与安全性 → 开发者模式，打开并重启。
+3. 用 iPhone 从 [Releases](../../releases/latest) 下载 `Argus.ipa`，在“文件”里分享给 AltStore，它会签好并装上。
+4. 续签：Mac 上的 AltServer 开着、手机在同一个 Wi-Fi 时，AltStore 会自己续；不想依赖电脑，就在 AltStore 的设置里
+   [Set up Remote AltServer](https://faq.altstore.io/altstore-classic/remote-altservers)，以后在 Wi-Fi 下由手机自己续。
+
+签名过期时应用打不开，但通知照样会来：响铃的是 Bark，它来自 App Store。
