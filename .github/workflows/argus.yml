@@ -16,10 +16,8 @@ jobs:
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: 编译
         run: |
-          set -o pipefail
           xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build -quiet 2>&1 | tee build.log | grep -E "error|warning" || true
-          test -d build/Build/Products/Debug-iphonesimulator/Argus.app
+            -derivedDataPath build -quiet
       - name: 单元测试
         run: |
           PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py)

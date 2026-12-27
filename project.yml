@@ -46,7 +46,7 @@ targets:
     platform: iOS
     sources: [Tests/ArgusUITests.swift]
     dependencies: [{ target: Argus }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: YES } }
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }   # XCTestCase 不在主线程上
 schemes:
   Argus:
     build: { targets: { Argus: all } }
