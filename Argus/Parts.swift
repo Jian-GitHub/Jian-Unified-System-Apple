@@ -405,7 +405,7 @@ struct Curve: View {
     private func time(_ d: Date) -> String { to - from > 86_400 * 1.5 ? Say.moment(d.timeIntervalSince1970) : Say.clock(d) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 Spacer(minLength: 12)

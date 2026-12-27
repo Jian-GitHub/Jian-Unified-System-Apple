@@ -1,47 +1,19 @@
-# Argus：每次推送都编译、测试、走一遍界面并截图，再打一个没签名的安装包（自己的 Apple ID 装的时候才签）。
+# Argus：每次推送都编译、测试，在直板与折叠两种屏上走一遍界面并截图；都过了，发布一个没签名的安装包（装的时候用自己的 Apple ID 签）。
 name: argus
 on:
   push: { branches: [main], paths-ignore: ["**.md"] }
   pull_request:
   workflow_dispatch:
-permissions: { contents: write }
+permissions: { contents: read }
 concurrency: { group: "argus-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   build:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - run: brew install --quiet xcodegen && xcodegen generate
-      - name: 编译
-        run: |
-          xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build -quiet
-      - name: 单元测试
-        run: |
-          xcrun simctl list devices available -j > devices.json
-          echo "PHONE=$(python3 tools/phone.py 'Pro$' < devices.json)" >> "$GITHUB_ENV"
-          echo "FOLD=$(python3 tools/phone.py 'Duo' < devices.json)" >> "$GITHUB_ENV"
-          PHONE=$(python3 tools/phone.py 'Pro$' < devices.json 2>/dev/null)
-          xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusTests
-      - name: 界面测试与截图
-        run: |
-          mkdir -p shots
-          python3 tools/mock.py &
-          export TEST_RUNNER_SHOTS="$PWD/shots"
-          one() {
-            xcrun simctl boot "$3" 2>/dev/null || true
-            xcrun simctl ui "$3" appearance "$2"
-            TEST_RUNNER_SHOT_NAME="$1-$2-$4" TEST_RUNNER_SHOT_LANG="$1" TEST_RUNNER_SHOT_LOOK="$2" \
-              xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$3" -derivedDataPath build -only-testing:ArgusUITests
-          }
-          failed=0
-          for run in "zh-Hans light $PHONE bar" "en dark $PHONE bar" "ja light $FOLD fold" "ko dark $FOLD fold"; do one $run || failed=1; done
-          exit $failed
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with: { name: shots, path: "shots", if-no-files-found: ignore }
       - name: 安装包
         run: |
           xcodebuild build -project JUS.xcodeproj -scheme Argus -configuration Release -destination 'generic/platform=iOS' \
@@ -50,7 +22,51 @@ jobs:
           zip -qry Argus.ipa Payload && ls -l Argus.ipa
       - uses: actions/upload-artifact@v5
         with: { name: ipa, path: Argus.ipa }
-      - name: 发布
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "argus-${{ github.run_number }}" Argus.ipa --target "$GITHUB_SHA" --title "Argus ${{ github.run_number }}" --notes "$(git log -1 --format=%s)"
+
+  screens:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shape: bar, phone: "Pro$", light: zh-Hans, dark: en }
+          - { shape: fold, phone: "Duo", light: ja, dark: ko }
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: 编译
+        run: |
+          PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py '${{ matrix.phone }}')
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$PHONE" &
+          xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination 'generic/platform=iOS Simulator' -derivedDataPath build -quiet
+          wait
+      - name: 单元测试
+        if: matrix.shape == 'bar'
+        run: xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusTests
+      - name: 界面测试与截图
+        run: |
+          mkdir -p shots
+          python3 tools/mock.py &
+          export TEST_RUNNER_SHOTS="$PWD/shots"
+          one() {
+            xcrun simctl ui "$PHONE" appearance "$2"
+            TEST_RUNNER_SHOT_NAME="$1-$2-${{ matrix.shape }}" TEST_RUNNER_SHOT_LANG="$1" \
+              xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusUITests
+          }
+          one ${{ matrix.light }} light && one ${{ matrix.dark }} dark
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "shots-${{ matrix.shape }}", path: shots, if-no-files-found: ignore }
+
+  publish:
+    needs: [build, screens]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: ipa }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "argus-${{ github.run_number }}" Argus.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Argus ${{ github.run_number }}" --generate-notes

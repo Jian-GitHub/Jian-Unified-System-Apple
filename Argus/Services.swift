@@ -238,7 +238,8 @@ struct LatencyBlock: View {
     @State private var data: Latency?
 
     var body: some View {
-        Group {
+        // 不用 Group：还空着的 Group 不会去跑下面的 task
+        VStack {
             if let data, !data.series.isEmpty || query["service"] != nil {
                 let to = argus.snap?.now ?? 0
                 Curve(

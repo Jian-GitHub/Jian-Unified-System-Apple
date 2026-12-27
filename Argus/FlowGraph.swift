@@ -115,6 +115,19 @@ struct Placed {
             }
         }
 
+        // 顺序已定，把每一列收拢：空当不超过半个点高，再让各列的中线对齐，图里就没有大片空白
+        for c in columns.indices {
+            var last: (at: CGFloat, half: CGFloat)?
+            for n in columns[c] {
+                let half = height(n) / 2
+                y[n] = last.map { min(y[n]!, $0.at + $0.half + Self.gapY * 2 + half) } ?? y[n]!
+                last = (y[n]!, half)
+            }
+            guard let first = columns[c].first, let end = columns[c].last else { continue }
+            let middle = (y[first]! - height(first) / 2 + y[end]! + height(end) / 2) / 2
+            for n in columns[c] { y[n]! -= middle }
+        }
+
         let top = columns.flatMap { $0 }.map { y[$0]! - height($0) / 2 }.min() ?? 0
         let bottom = columns.flatMap { $0 }.map { y[$0]! + height($0) / 2 }.max() ?? 0
         func place(_ n: String, _ c: Int) -> CGPoint {
@@ -182,13 +195,18 @@ struct FlowGraph: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView([.horizontal, .vertical], showsIndicators: false) {
-                if let placed {
-                    sheet(placed)
-                        .frame(width: placed.size.width, height: placed.size.height)
-                        .scaleEffect(k, anchor: .topLeading)
-                        .frame(width: placed.size.width * k, height: placed.size.height * k, alignment: .topLeading)
-                        .frame(minWidth: room)
+            ScrollViewReader { reader in
+                ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                    if let placed {
+                        sheet(placed)
+                            .frame(width: placed.size.width, height: placed.size.height)
+                            .scaleEffect(k, anchor: .topLeading)
+                            .frame(width: placed.size.width * k, height: placed.size.height * k, alignment: .topLeading)
+                            .background(alignment: .topLeading) { Color.clear.frame(width: 1, height: 1).id("busiest").padding(.top, busiest(placed) * k) }
+                            .frame(minWidth: room)
+                            // 一眼看不全，从最忙的源头看起
+                            .onAppear { reader.scrollTo("busiest", anchor: .leading) }
+                    }
                 }
             }
             .frame(height: min(460, (placed?.size.height ?? 300) * k))
@@ -226,6 +244,8 @@ struct FlowGraph: View {
         false
         #endif
     }
+
+    private func busiest(_ p: Placed) -> CGFloat { nodes.max { $0.rpsOut < $1.rpsOut }.flatMap { p.nodes[$0.id]?.y } ?? 0 }
 
     private var whole: CGFloat { max(0.3, min(1, room / max(1, placed?.size.width ?? 1))) }
 
