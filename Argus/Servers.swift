@@ -1,0 +1,297 @@
+// 服务器：四张总数卡、两张一行的服务器卡，与一台服务器的详情（事实、曲线、它探测的服务）。
+
+import SwiftUI
+
+struct ServersView: View {
+    enum Only: String, CaseIterable { case all, online, offline }
+    enum Order: String, CaseIterable { case `default`, name, cpu, mem, disk, up, down }
+
+    @Environment(Argus.self) private var argus
+    @State private var only = Only.all
+    @AppStorage("servers.order") private var order = Order.default
+
+    private var shown: [Server] {
+        let list = argus.servers.filter { only == .all || $0.online == (only == .online) }
+        return switch order {
+        case .default: list
+        case .name: list.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        default: list.sorted { figure($0) > figure($1) }
+        }
+    }
+    private func figure(_ s: Server) -> Double {
+        guard let x = s.state else { return -1 }
+        return switch order {
+        case .mem: s.memory
+        case .disk: s.storage
+        case .up: x.netOutSpeed
+        case .down: x.netInSpeed
+        default: x.cpu
+        }
+    }
+
+    var body: some View {
+        Group {
+            if argus.snap == nil {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 300)
+            } else if argus.servers.isEmpty {
+                Blank(title: t("overview.empty_title"), text: t("app.empty_body"), icon: "server.rack")
+            } else {
+                tiles
+                if shown.isEmpty {
+                    Text(t(only == .offline ? "overview.none_offline" : "overview.none"))
+                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
+                    ForEach(shown) { s in
+                        NavigationLink(value: Page.server(s.id)) { ServerCard(server: s) }.buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .page()
+        .toolbar {
+            Menu {
+                Picker(t("overview.sort"), selection: $order) {
+                    ForEach(Order.allCases, id: \.self) { Text(t("overview.sorts.\($0.rawValue)")).tag($0) }
+                }
+            } label: {
+                Label(t("overview.sort"), systemImage: "arrow.up.arrow.down")
+            }
+        }
+    }
+
+    private var tiles: some View {
+        let all = argus.servers
+        let online = all.count { $0.online }
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
+            Tile(title: t("overview.total"), color: .accentColor, n: all.count, chosen: false) { only = .all }
+            Tile(title: t("overview.online"), color: .up, n: online, chosen: only == .online) { only = only == .online ? .all : .online }
+            Tile(title: t("overview.offline"), color: online < all.count ? .down : .secondary, n: all.count - online, chosen: only == .offline) {
+                only = only == .offline ? .all : .offline
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(t("overview.network")).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("↑ " + Say.speed(all.reduce(0) { $0 + ($1.state?.netOutSpeed ?? 0) }))
+                    Text("↓ " + Say.speed(all.reduce(0) { $0 + ($1.state?.netInSpeed ?? 0) }))
+                }
+                .font(.caption.weight(.semibold)).monospacedDigit()
+            }
+            .card()
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+extension Server {
+    var memory: Double { Say.share(state?.mem ?? 0, host?.memTotal ?? 0) }
+    var storage: Double { Say.share(state?.disk ?? 0, host?.diskTotal ?? 0) }
+    var color: Color { online ? .up : lastSeen > 0 ? .down : .secondary }
+
+    /// 续费只在快到了的时候说。
+    var renewal: (text: String, late: Bool)? {
+        guard let d = expiresOn.flatMap(Say.date) else { return nil }
+        let n = Say.daysUntil(d)
+        return n > 30 ? nil : n < 0 ? (t("server.expired"), true) : (t("server.renew_in", count: n), false)
+    }
+}
+
+struct ServerCard: View {
+    @Environment(Argus.self) private var argus
+    var server: Server
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Dot(color: server.color)
+                Text(server.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            HStack(spacing: 5) {
+                if !server.region.isEmpty { Text(Say.flag(server.region)).font(.caption) }
+                if let r = server.renewal {
+                    Text(r.text).font(.caption2.weight(.medium)).foregroundStyle(r.late ? Color.down : .warn)
+                } else if let boot = server.host?.boot, server.state != nil {
+                    Text(t("server.up_for", ["span": Say.span(argus.now - boot)])).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            .frame(height: 14)
+            if let x = server.state {
+                HStack(spacing: 8) {
+                    meter("cpu", x.cpu)
+                    meter("mem", server.memory)
+                    meter("disk", server.storage)
+                }
+                HStack(spacing: 6) {
+                    Text("↑ " + Say.speed(x.netOutSpeed)).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("↓ " + Say.speed(x.netInSpeed)).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+            } else {
+                Text(server.lastSeen > 0 ? t("server.last_seen", ["ago": Say.span(argus.now - server.lastSeen, long: true)]) : t("server.never_seen"))
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(minHeight: 96, alignment: .top)
+        .card()
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(t(server.online ? "server.online" : "server.offline"))
+    }
+
+    private func meter(_ name: String, _ v: Double) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(t("metric.short.\(name)")).font(.caption2).foregroundStyle(.secondary)
+            Text(Say.percent(v, 0)).font(.caption.weight(.semibold)).monospacedDigit()
+            Capsule().fill(.quaternary).frame(height: 3).overlay(alignment: .leading) {
+                GeometryReader { g in
+                    Capsule().fill(v > 90 ? Color.down : v > 70 ? .warn : .up).frame(width: max(2, g.size.width * v / 100))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lineLimit(1)
+    }
+}
+
+/// 曲线看多久。
+enum Reach: String, CaseIterable {
+    case live, day = "1d", week = "7d", month = "30d"
+    var seconds: Double {
+        switch self {
+        case .live: 600
+        case .day: 86_400
+        case .week: 7 * 86_400
+        case .month: 30 * 86_400
+        }
+    }
+}
+
+struct ReachPicker: View {
+    @Binding var reach: Reach
+    var from: [Reach]
+
+    var body: some View {
+        Picker(t("range.label"), selection: $reach) {
+            ForEach(from, id: \.self) { Text(t("range.\($0.rawValue)")).tag($0) }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+struct ServerView: View {
+    @Environment(Argus.self) private var argus
+    var id: Int
+
+    @State private var reach = Reach.live
+    @State private var history: History?
+    @State private var failure: String?
+
+    private var server: Server? { argus.servers.first { $0.id == id } }
+
+    var body: some View {
+        Group {
+            if let s = server {
+                Facts(facts: facts(s))
+                ReachPicker(reach: $reach, from: Reach.allCases)
+                if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) { curves(s) }
+                LatencyBlock(query: ["server": String(id)], title: t("network.by_service"), reach: reach == .live ? .day : reach) { line in
+                    argus.services.first { $0.id == line.service }?.name ?? "#\(line.service)"
+                }
+            } else if argus.snap != nil {
+                Blank(title: t("server.missing"), text: t("common.not_found"), icon: "questionmark.circle")
+            }
+        }
+        .page()
+        .navigationTitle(server?.name ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let s = server {
+                HStack(spacing: 6) {
+                    Dot(color: s.color)
+                    Text(t(s.online ? "server.online" : "server.offline")).font(.subheadline)
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+        // 离线的机器没有“实时”可看，先给它最近一天
+        .onAppear { if server?.online == false { reach = .day } }
+        .task(id: reach) { await load() }
+        .onChange(of: server?.lastSeen) { follow() }
+    }
+
+    private func load() async {
+        // 历史每 5 分钟才多一个点；实时的之后跟着每一帧往后接
+        repeat {
+            do {
+                let h: History? = try await argus.api?.get("servers/\(id)/history", ["range": reach.rawValue])
+                (history, failure) = (h, nil)
+            } catch {
+                if Task.isCancelled { return }
+                failure = explain(error)
+            }
+            try? await Task.sleep(for: .seconds(300))
+        } while !Task.isCancelled
+    }
+
+    private func follow() {
+        guard reach == .live, let s = server, let r = s.state, var h = history, s.lastSeen > h.points.last?.at ?? 0 else { return }
+        h.points.append(.init(
+            at: s.lastSeen, cpu: r.cpu, mem: r.mem, swap: r.swap, disk: r.disk, load: r.load.first ?? 0, netIn: r.netInSpeed, netOut: r.netOutSpeed,
+            tcp: Double(r.tcp), udp: Double(r.udp), procs: Double(r.procs)))
+        if h.points.count > 200 { h.points.removeFirst() }
+        history = h
+    }
+
+    @ViewBuilder
+    private func curves(_ s: Server) -> some View {
+        let r = s.state
+        let h = s.host
+        let whole = { (v: Double) in Say.plain(v.rounded()) }
+        curve(t("metric.cpu"), r.map { Say.percent($0.cpu) }, r.map { t("server.load", ["v": $0.load.map { String(format: "%.2f", $0) }.joined(separator: " ")]) },
+              [(t("metric.cpu"), \.cpu)], 100) { Say.percent($0, 0) }
+        curve(t((h?.swapTotal ?? 0) > 0 ? "metric.memory_swap" : "metric.memory"), r.map { _ in Say.percent(s.memory) }, pair(r?.mem, h?.memTotal),
+              [(t("metric.memory"), \.mem)] + ((h?.swapTotal ?? 0) > 0 ? [(t("metric.swap"), \.swap)] : []), h.map { max($0.memTotal, $0.swapTotal) }, Say.bytes)
+        curve(t("metric.disk"), r.map { _ in Say.percent(s.storage) }, pair(r?.disk, h?.diskTotal), [(t("metric.disk"), \.disk)], h?.diskTotal, Say.bytes)
+        curve(t("metric.network"), r.map { "↑ " + Say.speed($0.netOutSpeed) }, r.map { "↓ " + Say.speed($0.netInSpeed) },
+              [(t("metric.upload"), \.netOut), (t("metric.download"), \.netIn)], nil, Say.speed)
+        curve(t("metric.processes"), r.map { String($0.procs) }, nil, [(t("metric.processes"), \.procs)], nil, whole)
+        curve(t("metric.connections"), r.map { "TCP \($0.tcp)" }, r.map { "UDP \($0.udp)" }, [("TCP", \.tcp), ("UDP", \.udp)], nil, whole)
+    }
+
+    private func pair(_ a: Double?, _ b: Double?) -> String? {
+        guard let a, let b else { return nil }
+        return "\(Say.bytes(a)) / \(Say.bytes(b))"
+    }
+
+    private func curve(
+        _ title: String, _ now: String?, _ sub: String?, _ of: [(String, KeyPath<History.Point, Double>)], _ top: Double?, _ say: @escaping (Double) -> String
+    ) -> Curve {
+        let points = history?.points ?? []
+        let to = max(argus.snap?.now ?? 0, points.last?.at ?? 0)
+        let lines = of.enumerated().map { i, x in Line(name: x.0, color: .series[i], points: points.map { ($0.at, $0[keyPath: x.1]) }) }
+        return Curve(title: title, now: now ?? "—", sub: sub ?? "", lines: lines, from: to - reach.seconds, to: to, step: history?.step ?? 3, top: top.flatMap { $0 > 0 ? $0 : nil }, say: say)
+    }
+
+    private func facts(_ s: Server) -> [(String, String)] {
+        let h = s.host
+        var out: [(String, String)] = []
+        func add(_ k: String, _ v: String?) { if let v, !v.isEmpty { out.append((t("server.fact.\(k)"), v)) } }
+        if s.online, let b = h?.boot { add("up_for", Say.span(argus.now - b, long: true)) }
+        if !s.online, s.lastSeen > 0 { add("seen", Say.moment(s.lastSeen)) }
+        add("os", h?.os)
+        add("cpu", h.map { [$0.cpu, t("server.cores", count: $0.cores)].filter { !$0.isEmpty }.joined(separator: " · ") })
+        add("memory", h.map { Say.bytes($0.memTotal) })
+        add("disk", h.map { Say.bytes($0.diskTotal) })
+        add("temp", s.state?.temp.map { Say.plain($0) + " °C" })
+        add("total_up", s.state.map { Say.bytes($0.netOut) })
+        add("total_down", s.state.map { Say.bytes($0.netIn) })
+        add("region", s.region.isEmpty ? nil : Say.region(s.region))
+        add("plan", s.plan)
+        add("expires", s.expiresOn.flatMap(Say.date).map { Say.full($0) + (Say.daysUntil($0) < 0 ? " · " + t("server.expired") : "") })
+        add("kernel", h?.kernel)
+        add("arch", h?.arch)
+        return out
+    }
+}

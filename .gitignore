@@ -1,0 +1,4 @@
+*.xcodeproj
+Argus/Info.plist
+build/
+.DS_Store
