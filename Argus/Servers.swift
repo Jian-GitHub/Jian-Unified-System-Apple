@@ -75,7 +75,8 @@ struct ServersView: View {
                     Text("↑ " + Say.speed(all.reduce(0) { $0 + ($1.state?.netOutSpeed ?? 0) }))
                     Text("↓ " + Say.speed(all.reduce(0) { $0 + ($1.state?.netInSpeed ?? 0) }))
                 }
-                .font(.caption.weight(.semibold)).monospacedDigit()
+                .font(.caption2.weight(.semibold)).monospacedDigit()
+                .frame(height: 28)
             }
             .card()
             .accessibilityElement(children: .combine)

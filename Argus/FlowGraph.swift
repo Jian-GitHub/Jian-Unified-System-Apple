@@ -16,10 +16,34 @@ struct Placed {
     var edges: [String: [CGPoint]] = [:]
     var labels: [String: CGPoint] = [:]
 
-    init(_ ids: [(id: String, group: String)], _ links: [(id: String, from: String, to: String)]) {
+    typealias Spot = (id: String, group: String)
+    typealias Link = (id: String, from: String, to: String)
+
+    /// 互不相干的几摊各排各的，线多的在上，摞在一起。
+    init(_ ids: [Spot], _ links: [Link]) {
+        var root = Dictionary(uniqueKeysWithValues: ids.map { ($0.id, $0.id) })
+        func top(_ n: String) -> String {
+            var n = n
+            while let up = root[n], up != n { n = up }
+            return n
+        }
+        let links = links.filter { root[$0.from] != nil && root[$0.to] != nil && $0.from != $0.to }
+        for l in links { root[top(l.from)] = top(l.to) }
+        let parts = Dictionary(grouping: ids) { top($0.id) }.map { key, spots in (spots, links.filter { top($0.from) == key }) }
+        for (spots, links) in parts.sorted(by: { ($1.1.count, $0.0[0].id) < ($0.1.count, $1.0[0].id) }) {
+            let part = Placed(part: spots, links)
+            let down = CGAffineTransform(translationX: 0, y: size.height == 0 ? 0 : size.height - Self.pad)
+            nodes.merge(part.nodes.mapValues { $0.applying(down) }) { a, _ in a }
+            edges.merge(part.edges.mapValues { $0.map { $0.applying(down) } }) { a, _ in a }
+            labels.merge(part.labels.mapValues { $0.applying(down) }) { a, _ in a }
+            size = .init(width: max(size.width, part.size.width), height: part.size.height + down.ty)
+        }
+    }
+
+    private init(part ids: [Spot], _ links: [Link]) {
         let order = ids.sorted { ($0.group, $0.id) < ($1.group, $1.id) }.map(\.id)
         let known = Set(order)
-        let links = links.filter { known.contains($0.from) && known.contains($0.to) && $0.from != $0.to }.sorted { $0.id < $1.id }
+        let links = links.sorted { $0.id < $1.id }
 
         // 去环：深度优先时指回祖先的线，布局时当它反着
         let out = Dictionary(grouping: links, by: \.from)

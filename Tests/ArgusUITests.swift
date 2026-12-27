@@ -1,6 +1,6 @@
 import XCTest
 
-/// 对着替身（tools/mock.py）走一遍每一页，边走边截图。语言与深浅色由环境变量给，截图落在 SHOTS 指的目录。
+/// 对着替身（tools/mock.py）走一遍每一页，边走边截图。语言由环境变量给，深浅色由模拟器定，截图落在 SHOTS 指的目录。
 final class ArgusUITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
 
@@ -12,7 +12,6 @@ final class ArgusUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang]
         app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790"]
         app.launchEnvironment["ARGUS_KEY"] = key
-        XCUIDevice.shared.appearance = env["SHOT_LOOK"] == "dark" ? .dark : .light
         app.launch()
         return app
     }

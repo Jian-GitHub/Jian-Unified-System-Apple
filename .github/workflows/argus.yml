@@ -31,6 +31,8 @@ jobs:
           python3 tools/mock.py &
           export TEST_RUNNER_SHOTS="$PWD/shots"
           one() {
+            xcrun simctl boot "$3" 2>/dev/null || true
+            xcrun simctl ui "$3" appearance "$2"
             TEST_RUNNER_SHOT_NAME="$1-$2-$4" TEST_RUNNER_SHOT_LANG="$1" TEST_RUNNER_SHOT_LOOK="$2" \
               xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$3" -derivedDataPath build -only-testing:ArgusUITests
           }

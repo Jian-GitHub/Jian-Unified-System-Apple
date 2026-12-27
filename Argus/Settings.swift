@@ -82,9 +82,9 @@ struct SettingsView: View {
                     }
                     .labelStyle(.iconOnly)
                 }
-                Button(action: save) { Text(t("bell.turn_on")).frame(maxWidth: .infinity).padding(.vertical, 3) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(address.isEmpty)
+                if !address.isEmpty {
+                    Button(action: save) { Text(t("bell.turn_on")).frame(maxWidth: .infinity).padding(.vertical, 3) }.buttonStyle(.borderedProminent)
+                }
                 Text(t("bell.privacy")).font(.caption).foregroundStyle(.secondary)
             }
             .disabled(busy)

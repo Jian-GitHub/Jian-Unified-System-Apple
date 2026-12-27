@@ -306,6 +306,7 @@ struct Tile: View {
                     Dot(color: color)
                     Text(n, format: .number).font(.title3.weight(.semibold)).monospacedDigit()
                 }
+                .frame(minHeight: 28)
             }
             .card()
             .overlay { if chosen { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 1.5) } }

@@ -228,7 +228,7 @@ struct ServiceView: View {
     }
 }
 
-/// 延迟曲线：一项服务从各处看，或一台服务器看各项服务。什么都没有就不出现。
+/// 延迟曲线：一项服务从各处看，或一台服务器看各项服务。一台不探测别人的服务器没有这一块。
 struct LatencyBlock: View {
     @Environment(Argus.self) private var argus
     var query: [String: String]
@@ -239,7 +239,7 @@ struct LatencyBlock: View {
 
     var body: some View {
         Group {
-            if let data, !data.series.isEmpty {
+            if let data, !data.series.isEmpty || query["service"] != nil {
                 let to = argus.snap?.now ?? 0
                 Curve(
                     title: title,

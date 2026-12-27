@@ -96,9 +96,9 @@ struct IncidentView: View {
                 Facts(facts: facts(x))
                 if let curve {
                     let (from, to) = frame(x)
-                    Curve(title: x.kind == "rule" ? t("rule.metric.\(x.metric)") : t("service.latency"), lines: curve.lines, from: from, to: to, step: curve.step,
+                    Curve(title: x.kind == "rule" ? reads(x) : t("service.latency"), lines: curve.lines, from: from, to: to, step: curve.step,
                           mark: x.kind == "rule" ? mark(x) : nil, say: say(x))
-                    Text(t(x.kind == "rule" ? "incident.around_mark" : "incident.around")).font(.caption).foregroundStyle(.secondary)
+                    Text(t(x.kind == "rule" && mark(x) != nil ? "incident.around_mark" : "incident.around")).font(.caption).foregroundStyle(.secondary)
                 }
                 if let page = subject(x) {
                     NavigationLink(value: page) {
@@ -156,6 +156,8 @@ struct IncidentView: View {
         default: \.cpu
         }
     }
+    /// 离线没有自己的读数，看 CPU 断在哪里。
+    private func reads(_ x: Incident) -> String { t(x.metric == "offline" ? "metric.cpu" : "rule.metric.\(x.metric)") }
     private func mark(_ x: Incident) -> Double? {
         guard let above = x.above, let h = argus.servers.first(where: { $0.id == x.subjectId })?.host else { return nil }
         switch x.metric {
@@ -187,8 +189,7 @@ struct IncidentView: View {
             let range = age < 86_400 ? "1d" : age < 7 * 86_400 ? "7d" : "30d"
             if x.kind == "rule" {
                 let h: History = try await api.get("servers/\(x.subjectId)/history", ["range": range])
-                let name = t(x.metric == "offline" ? "metric.cpu" : "rule.metric.\(x.metric)")
-                curve = ([Line(name: name, color: .series[0], points: h.points.map { ($0.at, $0[keyPath: reading(x.metric)]) })], h.step)
+                curve = ([Line(name: reads(x), color: .series[0], points: h.points.map { ($0.at, $0[keyPath: reading(x.metric)]) })], h.step)
             } else {
                 let l: Latency = try await api.get("services/latency", ["service": String(x.subjectId), "range": range])
                 curve = (l.series.enumerated().map { i, s in
