@@ -194,6 +194,15 @@ struct FlowGraph: View {
         }
     }
 
+    /// 界面测试要等画面静下来才肯动手，点就停在原处。
+    private static var posing: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["ARGUS_KEY"] != nil
+        #else
+        false
+        #endif
+    }
+
     private var whole: CGFloat { max(0.3, min(1, room / max(1, placed?.size.width ?? 1))) }
 
     private func key(_ name: String, _ color: Color) -> some View {
@@ -205,7 +214,7 @@ struct FlowGraph: View {
 
     private func sheet(_ p: Placed) -> some View {
         ZStack(alignment: .topLeading) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { time in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Self.posing)) { time in
                 Canvas { g, _ in draw(p, &g, still ? nil : time.date.timeIntervalSinceReferenceDate) }
             }
             .accessibilityHidden(true)
