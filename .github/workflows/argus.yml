@@ -10,7 +10,7 @@ concurrency: { group: "argus-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
