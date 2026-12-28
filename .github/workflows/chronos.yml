@@ -58,7 +58,10 @@ jobs:
         run: |
           mkdir -p shots
           PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py 'Pro$')
-          TEST_RUNNER_SHOTS="$PWD/shots" xcodebuild test -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build
+          xcrun simctl boot "$PHONE" &
+          xcodebuild build-for-testing -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build -quiet
+          xcrun simctl bootstatus "$PHONE"   # 没开完机就测，应用会启动超时
+          TEST_RUNNER_SHOTS="$PWD/shots" xcodebuild test-without-building -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: shots-ios, path: shots, if-no-files-found: ignore }

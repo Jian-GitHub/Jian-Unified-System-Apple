@@ -57,6 +57,7 @@ targets:
     sources: [Chronos]
     settings: &chronos
       base:
+        PRODUCT_NAME: Chronos
         PRODUCT_BUNDLE_IDENTIFIER: com.jianunifiedsystem.chronos
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
@@ -70,7 +71,6 @@ targets:
   ChronosMac:
     type: application
     platform: macOS
-    productName: Chronos
     sources: [Chronos]
     settings: *chronos
   ChronosTests:
