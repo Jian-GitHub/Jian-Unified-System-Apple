@@ -1,6 +1,16 @@
 # Jian Unified System · iOS
 
-JUS 的 iOS 应用。目前只有一个：**Argus**，看服务器、服务、流量与事件，出事时 iPhone 会响。
+JUS 的原生应用：
+
+- **Argus**（iOS）：看服务器、服务、流量与事件，出事时 iPhone 会响。
+- **Chronos**（iOS 与 macOS）：一整屏的翻页钟，显示 JUS 历或当地时间。双击换明暗，长按换历法。
+
+## Chronos
+
+代码在 `Chronos/`，两个平台同一份；网页版在 Vue 仓库的 `chronos`，历法用同一组测试数据核对。安装包在 [Releases](../../releases) 里以 `chronos-` 开头的版本：
+iPhone 装 `Chronos.ipa`，办法与 Argus 相同；Mac 解压 `Chronos-macOS.zip`，第一次打开会被拦下，到“系统设置 → 隐私与安全性”里点“仍要打开”。
+
+## Argus
 
 - 后端：[Jian-Unified-System-Rust](https://github.com/Jian-GitHub/Jian-Unified-System-Rust) 的 `argus`
 - 网页面板：[Jian-Unified-System-Vue](https://github.com/Jian-GitHub/Jian-Unified-System-Vue) 的 `argus`

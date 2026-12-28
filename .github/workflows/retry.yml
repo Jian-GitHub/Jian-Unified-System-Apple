@@ -1,7 +1,7 @@
 # macOS 机器没排上，GitHub 会把那一次算作失败。代码没错，就自己重排，最多六次；真的编译或测试失败，不动它。
 name: retry
 on:
-  workflow_run: { workflows: [argus], types: [completed] }
+  workflow_run: { workflows: [argus, chronos], types: [completed] }
 permissions: { actions: write, checks: read }
 
 jobs:

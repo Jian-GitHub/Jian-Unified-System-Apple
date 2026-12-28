@@ -4,7 +4,7 @@
 # 折叠屏的模拟器只在 Xcode 27 的机器上有，那种机器更少，勾了 fold 才走。
 name: argus
 on:
-  push: { branches: [main], paths-ignore: ["**.md"] }
+  push: { branches: [main], paths-ignore: ["**.md", "Chronos/**", "Tests/Chronos*", ".github/workflows/chronos.yml"] }
   pull_request:
   workflow_dispatch:
     inputs:
