@@ -414,7 +414,7 @@ struct OriginView: View {
         Button { argus.look.land = on ? nil : land } label: {
             VStack(spacing: 5) {
                 HStack(spacing: 8) {
-                    mark(land)
+                    Flag(code: land).accessibilityHidden(true)
                     Text(Say.region(land)).fontWeight(on ? .semibold : .regular)
                     Spacer(minLength: 8)
                     Text(Say.errors(Double(n) / Double(total))).foregroundStyle(.secondary).monospacedDigit()
@@ -428,14 +428,6 @@ struct OriginView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// 行首的旗；没有旗的（内网、查不出、不画旗的地区）都是同一个灰点。
-    private func mark(_ land: String) -> some View {
-        Group {
-            if case let flag = Say.flag(land), !flag.isEmpty { Text(flag) } else { Circle().fill(.secondary.opacity(0.4)).frame(width: 8, height: 8) }
-        }
-        .frame(width: 22).accessibilityHidden(true)
-    }
-
     private func key(_ shape: some Shape, _ color: Color, _ name: String) -> some View {
         HStack(spacing: 6) {
             shape.fill(color).frame(width: 8, height: 8)
@@ -445,7 +437,7 @@ struct OriginView: View {
 
     private func row(_ x: Origin, _ total: Int) -> some View {
         HStack(spacing: 10) {
-            mark(x.known ? x.land : "")
+            Group { if x.known { Flag(code: x.land) } else { Text(verbatim: "·") } }.frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(x.title).font(.subheadline.weight(.medium))
                 Text(x.under).font(.caption).foregroundStyle(.secondary)

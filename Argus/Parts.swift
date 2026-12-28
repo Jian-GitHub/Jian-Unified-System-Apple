@@ -100,12 +100,26 @@ enum Say {
         Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: d).day ?? 0
     }
     static func region(_ code: String) -> String { locale.localizedString(forRegionCode: code) ?? code }
-    /// 旗帜或地位有争议的地区不画旗：面板只说请求从哪里来，不替任何一方表态。网页那边是 format.ts 的 hasFlag，两边一致。
-    private static let plain: Set = ["TW", "PS", "XK", "EH"]
-    /// JP → 🇯🇵；没有就是空的
+    /// JP → 🇯🇵。台湾没有合适的表情，用的是图（下面的 Flag），这里给空的。
     static func flag(_ code: String) -> String {
-        guard !plain.contains(code), code.count == 2, code.allSatisfy({ $0.isASCII && $0.isUppercase }) else { return "" }
+        guard code != "TW", code.count == 2, code.allSatisfy({ $0.isASCII && $0.isUppercase }) else { return "" }
         return String(String.UnicodeScalarView(code.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 + $0.value - 65) }))
+    }
+}
+
+/// 一面旗。台湾用自己画的梅花旗，不是官方旗帜，为的是不替任何一方表态；网页那边是 assets/flag-tw.svg，两边一致。
+struct Flag: View {
+    var code: String
+    /// 与旁边表情旗帜一样宽。
+    var width: CGFloat = 19
+    var body: some View {
+        if code == "TW" {
+            Image("flag-tw").resizable().frame(width: width, height: width * 0.75)
+                .clipShape(.rect(cornerRadius: 2))
+                .overlay { RoundedRectangle(cornerRadius: 2).strokeBorder(.gray.opacity(0.35), lineWidth: 0.5) }
+        } else {
+            Text(verbatim: Say.flag(code))
+        }
     }
 }
 

@@ -111,7 +111,7 @@ struct ServerCard: View {
                 Text(server.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
             }
             HStack(spacing: 5) {
-                if case let flag = Say.flag(server.region), !flag.isEmpty { Text(flag).font(.caption) }
+                if !server.region.isEmpty { Flag(code: server.region, width: 15).font(.caption) }
                 if let r = server.renewal {
                     Text(r.text).font(.caption2.weight(.medium)).foregroundStyle(r.late ? Color.down : .warn)
                 } else if let boot = server.host?.boot, server.state != nil {
