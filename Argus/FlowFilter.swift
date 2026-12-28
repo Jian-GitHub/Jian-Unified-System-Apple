@@ -5,7 +5,7 @@ import SwiftUI
 /// 流量页此刻怎么看。放在 Argus 里，别的页面才能带着条件跳过来。
 @Observable
 final class FlowLook {
-    enum View: String, CaseIterable { case flow, orbit }
+    enum View: String, CaseIterable { case flow, orbit, globe }
     enum Fold: String, CaseIterable { case none, ns, server }
 
     var view = View.flow
@@ -16,6 +16,8 @@ final class FlowLook {
     /// 星系图里选中的那颗。
     var at: String?
     var depth = 1
+    /// 地球上选中的国家。
+    var land: String?
 
     var filtered: Bool { picked.values.contains { !$0.isEmpty } }
 }
@@ -63,7 +65,8 @@ enum Sift {
     /// 这张图上真的有的几样。
     static func choices(_ k: FlowPick, _ flow: Flow) -> [String] {
         if k == .svc {
-            let busy = Set(flow.edges.flatMap { [$0.from, $0.to] })
+            // 没有线的是地球那一份：上面的点都是接待过人的
+            let busy = Set(flow.edges.isEmpty ? flow.nodes.map(\.id) : flow.edges.flatMap { [$0.from, $0.to] })
             return flow.nodes.filter { busy.contains($0.id) && $0.kind != "visitors" && $0.kind != "unknown" }.sorted { $0.name < $1.name }.map(\.id)
         }
         return Set(flow.nodes.flatMap(k.of) + flow.edges.flatMap(k.of)).sorted()

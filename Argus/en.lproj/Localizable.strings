@@ -142,7 +142,6 @@
 "incident.fact.opened" = "Started";
 "incident.fact.subject" = "Subject";
 "incident.lasted" = "Lasted {span}";
-"incident.more" = "Show Earlier";
 "incident.none_body" = "Offline servers, crossed thresholds and service outages are recorded here.";
 "incident.none_title" = "All quiet";
 "incident.ongoing" = "Ongoing";
@@ -210,6 +209,12 @@
 "overview.sorts.total" = "Total traffic";
 "overview.sorts.up" = "Upload";
 "overview.total" = "Total Servers";
+
+"pager.next" = "Next page";
+"pager.per" = "{n} per page";
+"pager.prev" = "Previous page";
+"pager.shown" = "{a}–{b} of {n}";
+"pager.size" = "Rows per page";
 
 "range.1d" = "1 day";
 "range.30d" = "30 days";
@@ -402,6 +407,25 @@
 "traffic.fold.none" = "No grouping";
 "traffic.fold.ns" = "Group by namespace";
 "traffic.fold.server" = "Group by server";
+"traffic.globe.about" = "Cities are estimated from addresses and may only be as close as the visitor’s network provider. Argus doesn’t store visitor addresses. Location data by MaxMind GeoLite2.";
+"traffic.globe.all" = "Show all";
+"traffic.globe.bad" = "{v} 4xx or 5xx";
+"traffic.globe.inside" = "Private network";
+"traffic.globe.inside_why" = "From your own network, not on the map";
+"traffic.globe.key_from" = "Origin";
+"traffic.globe.key_home" = "Your servers";
+"traffic.globe.no_city" = "Country only";
+"traffic.globe.none" = "No requests with a known origin in this period.";
+"traffic.globe.nowhere" = "Unknown";
+"traffic.globe.nowhere_why" = "Not in the location database";
+"traffic.globe.off" = "No location database is installed, so request origins are unknown.";
+"traffic.globe.partial" = "The gateway log can’t be read right now, so this shows only the nginx part.";
+"traffic.globe.places" = "Where requests come from";
+"traffic.globe.relayed" = "Through Cloudflare";
+"traffic.globe.relayed_why" = "The site’s log records only Cloudflare’s address, not the visitor’s";
+"traffic.globe.says" = "{n} requests from {m} countries and regions, most from {top}";
+"traffic.globe.sum" = "requests from {m} countries and regions";
+"traffic.globe.times" = "{n} requests";
 "traffic.health.down" = "Failing";
 "traffic.health.partial" = "Degraded";
 "traffic.health.up" = "Healthy";
@@ -470,6 +494,7 @@
 "traffic.tone.up" = "Healthy";
 "traffic.unknown" = "Unknown source";
 "traffic.view.flow" = "Flow";
+"traffic.view.globe" = "Globe";
 "traffic.view.orbit" = "Galaxy";
 "traffic.visitors" = "Visitors";
 "traffic.yes" = "Yes";

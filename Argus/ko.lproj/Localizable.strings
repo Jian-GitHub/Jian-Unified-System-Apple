@@ -142,7 +142,6 @@
 "incident.fact.opened" = "시작";
 "incident.fact.subject" = "대상";
 "incident.lasted" = "{span} 지속";
-"incident.more" = "이전 항목";
 "incident.none_body" = "서버 오프라인, 임계값 초과, 서비스 중단이 여기에 기록됩니다.";
 "incident.none_title" = "이상 없음";
 "incident.ongoing" = "진행 중";
@@ -210,6 +209,12 @@
 "overview.sorts.total" = "누적 트래픽";
 "overview.sorts.up" = "업로드";
 "overview.total" = "전체 서버";
+
+"pager.next" = "다음 페이지";
+"pager.per" = "{n}개씩";
+"pager.prev" = "이전 페이지";
+"pager.shown" = "{n}개 중 {a}–{b}";
+"pager.size" = "페이지당 개수";
 
 "range.1d" = "1일";
 "range.30d" = "30일";
@@ -402,6 +407,25 @@
 "traffic.fold.none" = "그룹 없음";
 "traffic.fold.ns" = "네임스페이스별";
 "traffic.fold.server" = "서버별";
+"traffic.globe.about" = "도시는 주소로 추정한 값이라 통신사 위치까지만 맞을 수 있습니다. 방문자 주소는 저장하지 않습니다. 위치 데이터는 MaxMind GeoLite2입니다.";
+"traffic.globe.all" = "모두 보기";
+"traffic.globe.bad" = "4xx·5xx {v}";
+"traffic.globe.inside" = "내부 네트워크";
+"traffic.globe.inside_why" = "내 네트워크에서 온 요청이라 지도에 없습니다";
+"traffic.globe.key_from" = "출발지";
+"traffic.globe.key_home" = "내 서버";
+"traffic.globe.no_city" = "국가만 확인됨";
+"traffic.globe.none" = "이 기간에는 출발지를 알 수 있는 요청이 없습니다.";
+"traffic.globe.nowhere" = "알 수 없음";
+"traffic.globe.nowhere_why" = "위치 데이터베이스에 없는 주소입니다";
+"traffic.globe.off" = "위치 데이터베이스가 없어 요청이 어디서 왔는지 알 수 없습니다.";
+"traffic.globe.partial" = "게이트웨이 로그를 읽을 수 없어 nginx 부분만 표시합니다.";
+"traffic.globe.places" = "요청이 온 곳";
+"traffic.globe.relayed" = "Cloudflare 경유";
+"traffic.globe.relayed_why" = "로그에 Cloudflare 주소만 남아 방문자를 알 수 없습니다";
+"traffic.globe.says" = "{m}개 국가 및 지역에서 {n}회 요청, 가장 많은 곳은 {top}";
+"traffic.globe.sum" = "회 요청, {m}개 국가 및 지역에서";
+"traffic.globe.times" = "{n}회";
 "traffic.health.down" = "이상";
 "traffic.health.partial" = "일부 이상";
 "traffic.health.up" = "정상";
@@ -470,6 +494,7 @@
 "traffic.tone.up" = "정상";
 "traffic.unknown" = "알 수 없는 출처";
 "traffic.view.flow" = "흐름";
+"traffic.view.globe" = "지구본";
 "traffic.view.orbit" = "은하";
 "traffic.visitors" = "방문자";
 "traffic.yes" = "예";

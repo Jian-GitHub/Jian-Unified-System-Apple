@@ -60,6 +60,15 @@ final class ArgusUITests: XCTestCase {
         try shoot("7-traffic-orbit")
         app.buttons["apollo"].firstMatch.tap()
         try shoot("7-traffic-orbit-one")
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 2).tap()
+        sleep(3)
+        try shoot("7-traffic-globe")
+        app.swipeUp()
+        try shoot("7-traffic-globe-list")
+        while !app.buttons["pager.next"].firstMatch.isHittable { app.swipeUp() }
+        app.buttons["pager.next"].firstMatch.tap()
+        try shoot("7-traffic-globe-page")
+        while !app.segmentedControls.firstMatch.isHittable { app.swipeDown() }
         app.segmentedControls.firstMatch.buttons.element(boundBy: 0).tap()
         app.swipeUp()
         app.swipeUp()

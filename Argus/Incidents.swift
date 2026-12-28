@@ -21,6 +21,8 @@ struct IncidentsView: View {
     @Environment(Argus.self) private var argus
     @State private var ledger: Ledger?
     @State private var failure: String?
+    @State private var page = 1
+    @AppStorage(Pager.key) private var size = 20
 
     var body: some View {
         Group {
@@ -29,10 +31,12 @@ struct IncidentsView: View {
                     Blank(title: t("incident.none_title"), text: t("incident.none_body"), icon: "moon.zzz")
                 }
                 if !ledger.open.isEmpty { Block(t("incident.open")) { rows(ledger.open) } }
-                if !ledger.past.isEmpty { Block(t("incident.past")) { rows(ledger.past) } }
-                if ledger.more {
-                    Button(t("incident.more")) { Task { await more() } }.frame(maxWidth: .infinity)
-                }
+                if !ledger.past.isEmpty { Block(t("incident.past")) {
+                    VStack(spacing: 8) {
+                        rows(ledger.past, whole: true)
+                        Pager(total: ledger.total, page: $page)
+                    }
+                } }
             } else if let failure {
                 Blank(title: t("common.offline_title"), text: failure, icon: "wifi.slash")
             } else {
@@ -42,11 +46,11 @@ struct IncidentsView: View {
         .page()
         .refreshable { await load() }
         // 开合一件事，未结束的数目就会变
-        .task(id: argus.snap?.openIncidents) { await load() }
+        .task(id: [argus.snap?.openIncidents ?? 0, page, size]) { await load() }
     }
 
-    private func rows(_ list: [Incident]) -> some View {
-        Rows(items: list) { x in
+    private func rows(_ list: [Incident], whole: Bool = false) -> some View {
+        Rows(items: list, whole: whole) { x in
             NavigationLink(value: Page.incident(x.id)) {
                 HStack(spacing: 10) {
                     Dot(color: x.closedAt == nil ? .down : .secondary.opacity(0.4))
@@ -70,16 +74,13 @@ struct IncidentsView: View {
 
     private func load() async {
         do {
-            (ledger, failure) = (try await argus.api?.get("incidents"), nil)
+            let got: Ledger? = try await argus.api?.get("incidents", ["page": String(page), "size": String(size)])
+            (ledger, failure) = (got, nil)
+            // 旧的被清掉、或每页的条数变了，这一页可能已经没有了
+            if let got { page = min(page, max(1, (got.total + size - 1) / size)) }
         } catch {
             if !Task.isCancelled { failure = explain(error) }
         }
-    }
-
-    private func more() async {
-        guard let last = ledger?.past.last, let next: Ledger = try? await argus.api?.get("incidents", ["before": String(last.id)]) else { return }
-        ledger?.past += next.past
-        ledger?.more = next.more
     }
 }
 

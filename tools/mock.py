@@ -16,6 +16,11 @@ TOKENS = [{"id": "11", "value": "", "name": "Argus · tokyo", "date": {"year": 2
           {"id": "12", "value": "", "name": "9F3A1", "date": {"year": 2026, "month": 12, "day": 20}}]
 
 
+# 事件多到要翻页：把录下的那几件按天往前抄
+PAST = [{**x, "id": 1000 - n * 10 - i, "opened_at": x["opened_at"] - n * 86400, "closed_at": x["closed_at"] - n * 86400}
+        for n in range(8) for i, x in enumerate(FILES["incidents"]["past"])]
+
+
 def fresh(x):
     """所有时刻一起挪到现在：假数据里只有时刻落在录制前后几个月之内。"""
     if isinstance(x, dict):
@@ -77,8 +82,11 @@ class Mock(BaseHTTPRequestHandler):
                     self.live()
                 except OSError:
                     self.close_connection = True
-            case ["session" | "snapshot" | "incidents" | "traffic" | "alerts" as name]:
+            case ["session" | "snapshot" | "traffic" | "alerts" as name]:
                 self.say(fresh(FILES[name]))
+            case ["incidents"]:
+                page, size = int(q.get("page", 1)), int(q.get("size", 50))
+                self.say(fresh({"open": FILES["incidents"]["open"], "past": PAST[(page - 1) * size:page * size], "more": page * size < len(PAST), "total": len(PAST)}))
             case ["phones"]:
                 self.say({"phones": [{"id": 1, "name": "iPhone", "model": "iPhone18,1", "created_at": 0, "seen_at": 0, "bell": BELL["on"], "here": True}]})
             case ["services", "uptime"]:
@@ -88,8 +96,10 @@ class Mock(BaseHTTPRequestHandler):
             case ["servers", _, "history"]:
                 self.say(fresh(FILES["history-" + q["range"]]))
             case ["incidents", id]:
-                all = FILES["incidents"]["open"] + FILES["incidents"]["past"]
+                all = FILES["incidents"]["open"] + PAST
                 self.say(fresh(next(x for x in all if x["id"] == int(id))))
+            case ["traffic", "origins"]:
+                self.say(fresh(FILES["origins"]))
             case ["traffic", "node"]:
                 self.say(fresh(FILES["node"]))
             case ["traffic", "edge"]:

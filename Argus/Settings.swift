@@ -145,7 +145,8 @@ struct SettingsView: View {
 
     private func test() async throws {
         struct Outcome: Decodable { var ok: Bool; var error: String? }
-        guard let phone, let o = try await argus.api?.send("POST", "phones/\(phone.id)/test", as: Outcome.self) else { return }
+        guard let phone, let api = argus.api else { return }
+        let o: Outcome = try await api.send("POST", "phones/\(phone.id)/test")
         message = o.ok ? (t("bell.sent"), false) : (t("bell.failed", ["e": o.error ?? ""]), true)
     }
 }

@@ -124,9 +124,11 @@ struct Apollo {
         return .init(token: got.token)
     }
 
-    @discardableResult
-    func ask<T: Decodable>(_ path: String, _ body: some Encodable = [String: String](), as: T.Type = Api.Nothing.self) async throws -> T {
+    func ask<T: Decodable>(_ path: String, _ body: some Encodable = [String: String]()) async throws -> T {
         try await Api.run(Api.with(Api.request("account/\(path)", key: token, at: Api.account), "POST", body))
+    }
+    func ask(_ path: String, _ body: some Encodable = [String: String]()) async throws {
+        let _: Api.Nothing = try await ask(path, body)
     }
 }
 

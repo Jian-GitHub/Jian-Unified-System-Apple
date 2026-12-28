@@ -256,19 +256,80 @@ extension Block where Side == EmptyView {
     }
 }
 
-/// 竖着排的行，中间有分隔线，装在一张卡里。
+/// 竖着排的行，中间有分隔线，装在一张卡里；多了就分页。换了条件要回到第一页的，给它一个跟着条件变的 `id`。
 struct Rows<Item: Identifiable, Row: View>: View {
     var items: [Item]
+    /// 后端已经切好页的，由外面管翻页。
+    var whole = false
     @ViewBuilder var row: (Item) -> Row
+    @AppStorage(Pager.key) private var size = 20
+    @State private var page = 1
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, x in
-                if i > 0 { Divider().padding(.leading, 14) }
-                row(x).padding(.horizontal, 14).padding(.vertical, 11)
+        let last = max(1, (items.count + size - 1) / size), at = min(page, last)
+        let shown = whole ? items[...] : items.dropFirst((at - 1) * size).prefix(size)
+        VStack(spacing: 8) {
+            VStack(spacing: 0) {
+                ForEach(shown) { x in
+                    if x.id != shown.first?.id { Divider().padding(.leading, 14) }
+                    row(x).padding(.horizontal, 14).padding(.vertical, 11)
+                }
+            }
+            .card(0)
+            if !whole { Pager(total: items.count, page: .init { at } set: { page = $0 }) }
+        }
+    }
+}
+
+/// 翻页条：第几条到第几条、每页几条、前后翻。最小的一页都装得下时，整条不出现。
+struct Pager: View {
+    static let key = "page-size", sizes = [10, 20, 50, 100]
+    var total: Int
+    @Binding var page: Int
+    /// 全应用一个选择。
+    @AppStorage(Pager.key) private var size = 20
+
+    private var last: Int { max(1, (total + size - 1) / size) }
+    private var first: Int { (page - 1) * size + 1 }
+
+    var body: some View {
+        if total > Self.sizes[0] {
+            HStack(spacing: 4) {
+                Menu {
+                    Picker(t("pager.size"), selection: .init { size } set: { n in
+                        // 换大小后，刚才最上面的那条仍在这一页里
+                        let to = (first - 1) / n + 1
+                        size = n
+                        page = to
+                    }) {
+                        ForEach(Self.sizes, id: \.self) { Text(t("pager.per", ["n": String($0)])).tag($0) }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(t("pager.shown", ["a": String(first), "b": String(min(total, first + size - 1)), "n": String(total)])).monospacedDigit()
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
+                    }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityHint(t("pager.size"))
+                .accessibilityIdentifier("pager-size")
+                Spacer(minLength: 4)
+                turn("chevron.left", "pager.prev", page - 1)
+                Text("\(page) / \(last)").font(.footnote.weight(.medium)).monospacedDigit()
+                turn("chevron.right", "pager.next", page + 1)
             }
         }
-        .card(0)
+    }
+
+    private func turn(_ icon: String, _ name: String, _ to: Int) -> some View {
+        Button { page = to } label: {
+            Image(systemName: icon).font(.subheadline.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .disabled(to < 1 || to > last)
+        .accessibilityLabel(t(name))
+        .accessibilityIdentifier(name)
     }
 }
 

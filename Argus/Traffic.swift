@@ -1,4 +1,4 @@
-// 流量：谁在找谁。上面是图，下面是同一份数据的列表，再下面是这段时间没有流量的工作负载；每一样都点得进去。
+// 流量：谁在找谁。上面是图（流向、星系，或请求来处的地球），下面是同一份数据的列表，再下面是这段时间没有流量的工作负载；每一样都点得进去。
 // 图上一个点、一条线的详情在 FlowView。
 
 import SwiftUI
@@ -67,6 +67,7 @@ struct TrafficView: View {
     @State private var span = FlowSpan.h1
     @State private var label = FlowEdge.Label.rate
     @State private var flow: Flow?
+    @State private var origins: Origins?
     @State private var failure: String?
 
     private var look: FlowLook { argus.look }
@@ -84,7 +85,11 @@ struct TrafficView: View {
                     SpanPicker(span: $span)
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
-                if let flow {
+                if look.view == .globe, let origins, let flow {
+                    // 来处只说得出是谁接待的，所以只剩关于点的三个条件
+                    filters(Flow(at: flow.at, configured: true, cluster: flow.cluster, kubernetes: flow.kubernetes, nodes: origins.nodes, edges: []))
+                    OriginView(origins: origins, span: span)
+                } else if look.view != .globe, let flow {
                     filters(flow)
                     content(flow, Sift.edges(flow.nodes, flow.edges, look.picked))
                 } else if failure == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 300) }
@@ -105,10 +110,12 @@ struct TrafficView: View {
                 Label(t("traffic.fold.label"), systemImage: "ellipsis")
             }
         }
-        .task(id: span) {
+        .task(id: "\(span.rawValue)\(look.view == .globe)") {
             while !Task.isCancelled {
                 do {
-                    (flow, failure) = (try await argus.api?.get("traffic", ["range": span.rawValue]), nil)
+                    flow = try await argus.api?.get("traffic", ["range": span.rawValue])
+                    if look.view == .globe { origins = try await argus.api?.get("traffic/origins", ["range": span.rawValue]) }
+                    failure = nil
                 } catch {
                     if !Task.isCancelled { failure = explain(error) }
                 }
@@ -125,7 +132,7 @@ struct TrafficView: View {
                     Button { look.picked = [:] } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).padding(9).background(.regularMaterial, in: Circle()) }
                         .buttonStyle(.plain).accessibilityLabel(t("traffic.clear"))
                 }
-                ForEach(FlowPick.allCases) { k in
+                ForEach(look.view == .globe ? FlowPick.nodes : FlowPick.allCases) { k in
                     let on = look.picked[k] ?? []
                     // 勾着、此刻却没有流量的，也列出来，否则去不掉
                     let all = Sift.choices(k, flow) + on.subtracting(Sift.choices(k, flow)).sorted()
@@ -189,6 +196,7 @@ struct TrafficView: View {
                 Text(t("traffic.sum", ["n": String(edges.count), "v": Say.rate(edges.reduce(0) { $0 + $1.rps })])).font(.caption).foregroundStyle(.secondary)
             } content: {
                 EdgeRows(edges: edges.sorted { ($0.failed, $0.rps, $0.bytes) > ($1.failed, $1.rps, $1.bytes) }, nodes: flow.nodes, span: span)
+                    .id("\(span.rawValue)\(look.picked)")
             }
         }
         let busy = Set(flow.edges.flatMap { [$0.from, $0.to] })

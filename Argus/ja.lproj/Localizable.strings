@@ -142,7 +142,6 @@
 "incident.fact.opened" = "開始";
 "incident.fact.subject" = "対象";
 "incident.lasted" = "{span}継続";
-"incident.more" = "以前のもの";
 "incident.none_body" = "サーバーのオフライン、しきい値の超過、サービスの停止がここに記録されます。";
 "incident.none_title" = "異常ありません";
 "incident.ongoing" = "発生中";
@@ -210,6 +209,12 @@
 "overview.sorts.total" = "累計転送量";
 "overview.sorts.up" = "アップロード";
 "overview.total" = "サーバー総数";
+
+"pager.next" = "次のページ";
+"pager.per" = "{n} 件ずつ";
+"pager.prev" = "前のページ";
+"pager.shown" = "{n} 件中 {a}–{b} 件";
+"pager.size" = "1 ページの件数";
 
 "range.1d" = "1 日";
 "range.30d" = "30 日";
@@ -402,6 +407,25 @@
 "traffic.fold.none" = "グループなし";
 "traffic.fold.ns" = "名前空間ごと";
 "traffic.fold.server" = "サーバーごと";
+"traffic.globe.about" = "都市はアドレスからの推定で、通信事業者の拠点までしか絞れないことがあります。訪問者のアドレスは保存しません。位置情報は MaxMind GeoLite2 によるものです。";
+"traffic.globe.all" = "すべて表示";
+"traffic.globe.bad" = "4xx・5xx {v}";
+"traffic.globe.inside" = "内部ネットワーク";
+"traffic.globe.inside_why" = "自分のネットワークからのため、地図にはありません";
+"traffic.globe.key_from" = "発信元";
+"traffic.globe.key_home" = "あなたのサーバー";
+"traffic.globe.no_city" = "国のみ判明";
+"traffic.globe.none" = "この期間に発信元のわかるリクエストはありません。";
+"traffic.globe.nowhere" = "不明";
+"traffic.globe.nowhere_why" = "位置情報データベースにないアドレスです";
+"traffic.globe.off" = "位置情報データベースがないため、発信元がわかりません。";
+"traffic.globe.partial" = "ゲートウェイのログを読めないため、nginx の分だけを表示しています。";
+"traffic.globe.places" = "どこから来たか";
+"traffic.globe.relayed" = "Cloudflare 経由";
+"traffic.globe.relayed_why" = "ログには Cloudflare の拠点しかなく、訪問者は見えません";
+"traffic.globe.says" = "{m} の国と地域から {n} 回のリクエスト。多いのは {top}";
+"traffic.globe.sum" = "回のリクエスト、{m} の国と地域から";
+"traffic.globe.times" = "{n} 回";
 "traffic.health.down" = "異常";
 "traffic.health.partial" = "一部に異常";
 "traffic.health.up" = "正常";
@@ -470,6 +494,7 @@
 "traffic.tone.up" = "正常";
 "traffic.unknown" = "不明な送信元";
 "traffic.view.flow" = "流れ";
+"traffic.view.globe" = "地球";
 "traffic.view.orbit" = "銀河";
 "traffic.visitors" = "訪問者";
 "traffic.yes" = "はい";

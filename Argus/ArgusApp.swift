@@ -112,8 +112,7 @@ final class Argus {
     // MARK: 改动
 
     /// 改东西走这里：先过面容拿到第二把钥匙，几分钟内接着改不再问。
-    @discardableResult
-    func write<T: Decodable>(_ method: String, _ path: String, _ body: some Encodable = [String: String](), as: T.Type = Api.Nothing.self) async throws -> T {
+    func write<T: Decodable>(_ method: String, _ path: String, _ body: some Encodable = [String: String]()) async throws -> T {
         guard let api else { throw ApiError.signedOut }
         let edit = try await unlock()
         do {
@@ -122,6 +121,10 @@ final class Argus {
             unlocked = nil
             throw ApiError.locked
         }
+    }
+
+    func write(_ method: String, _ path: String, _ body: some Encodable = [String: String]()) async throws {
+        let _: Api.Nothing = try await write(method, path, body)
     }
 
     /// 看渠道的完整网址也要这把钥匙：里面有别家的令牌。

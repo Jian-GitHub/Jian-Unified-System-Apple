@@ -107,3 +107,28 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(o.spots.count == flow.nodes.count)
     #expect(o.spots.values.allSatisfy { CGRect(origin: .zero, size: room).contains($0) })
 }
+
+@Test func originsAddUp() throws {
+    let o: Origins = try reply("origins")
+    let rows = Origin.sum(o, [:])
+    #expect(rows.reduce(0) { $0 + $1.n } == o.hits.reduce(0) { $0 + $1[2] })
+    #expect(zip(rows, rows.dropFirst()).allSatisfy { $0.n >= $1.n })
+    #expect(rows.filter(\.known).allSatisfy { $0.land.count == 2 })
+    // 只看一台机器，就只剩它接待的
+    let some = Origin.sum(o, [.server: ["Singapore Relay"]])
+    #expect(!some.isEmpty && some.count <= rows.count)
+}
+
+@Test func theGlobeKnowsItsWay() {
+    let dots = Land.parse("-2NZ1-1\nJP4\n")
+    #expect(dots.count == 5 && dots.filter { $0.land == "JP" }.count == 4)
+    #expect(Land.dots.count > 4000)
+    // 奥克兰与洛杉矶的中间在太平洋上，跨过 180° 经线，不是在非洲
+    let (a, b) = (Way(lat: -36.85, lon: 174.76), Way(lat: 34.05, lon: -118.24))
+    let mid = Way.center([(a, 1), (b, 1)])
+    #expect(mid.lon < -140 && mid.lon > -165)
+    #expect(abs(a.angle(a.toward(b, 0.5)) - a.angle(b) / 2) < 1e-9)
+    let s = Spin()
+    (s.lat, s.lon) = (-36.85, 174.76)
+    #expect(s.turn(a).z > 0.999, "朝着哪里，哪里就在正中")
+}

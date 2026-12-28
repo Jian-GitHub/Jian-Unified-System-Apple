@@ -110,7 +110,7 @@ struct Incident: Decodable, Identifiable {
 
 struct Ledger: Decodable {
     var open, past: [Incident]
-    var more: Bool
+    var total: Int
 }
 
 struct Flow: Decodable {
@@ -300,13 +300,17 @@ struct Api {
     }
 
     /// `edit`：改服务器、服务、规则、渠道时要带的第二把钥匙。
-    @discardableResult
-    func send<T: Decodable>(_ method: String, _ path: String, _ body: some Encodable = [String: String](), edit: String? = nil, as: T.Type = Nothing.self) async throws -> T {
+    func send<T: Decodable>(_ method: String, _ path: String, _ body: some Encodable = [String: String](), edit: String? = nil) async throws -> T {
         var r = try Self.with(Self.request(path, key: key), method, body)
         if let edit { r.setValue(edit, forHTTPHeaderField: "X-Argus-Edit") }
         // 远程安装要连过去、下载、装好，慢的时候一两分钟
         if path.hasPrefix("ssh/") { r.timeoutInterval = 180 }
         return try await Self.run(r)
+    }
+
+    /// 不在乎答了什么的那种。
+    func send(_ method: String, _ path: String, _ body: some Encodable = [String: String](), edit: String? = nil) async throws {
+        let _: Nothing = try await send(method, path, body, edit: edit)
     }
 
     /// 实时画面：服务器每 2 秒推一帧。

@@ -142,7 +142,6 @@
 "incident.fact.opened" = "开始";
 "incident.fact.subject" = "对象";
 "incident.lasted" = "持续 {span}";
-"incident.more" = "更早的";
 "incident.none_body" = "服务器离线、读数越线或服务中断时，会记在这里。";
 "incident.none_title" = "一切安静";
 "incident.ongoing" = "正在发生";
@@ -210,6 +209,12 @@
 "overview.sorts.total" = "累计流量";
 "overview.sorts.up" = "上传速度";
 "overview.total" = "服务器总数";
+
+"pager.next" = "下一页";
+"pager.per" = "每页 {n} 条";
+"pager.prev" = "上一页";
+"pager.shown" = "第 {a}–{b} 条，共 {n} 条";
+"pager.size" = "每页条数";
 
 "range.1d" = "1 天";
 "range.30d" = "30 天";
@@ -402,6 +407,25 @@
 "traffic.fold.none" = "不分组";
 "traffic.fold.ns" = "按命名空间分组";
 "traffic.fold.server" = "按服务器分组";
+"traffic.globe.about" = "城市按地址估算，可能只准到运营商的机房。Argus 不保存访客的地址。地理数据来自 MaxMind GeoLite2。";
+"traffic.globe.all" = "看全部";
+"traffic.globe.bad" = "没答好 {v}";
+"traffic.globe.inside" = "内网";
+"traffic.globe.inside_why" = "来自你自己的网络，不在地图上";
+"traffic.globe.key_from" = "来处";
+"traffic.globe.key_home" = "你的服务器";
+"traffic.globe.no_city" = "只查得到国家";
+"traffic.globe.none" = "这段时间没有能说出来处的请求。";
+"traffic.globe.nowhere" = "查不出";
+"traffic.globe.nowhere_why" = "地理库里没有这些地址";
+"traffic.globe.off" = "面板还没有装地理库，说不出请求来自哪里。";
+"traffic.globe.partial" = "入口网关的日志这会儿读不到，这里只有 nginx 的那部分。";
+"traffic.globe.places" = "来自哪里";
+"traffic.globe.relayed" = "经 Cloudflare";
+"traffic.globe.relayed_why" = "站点的日志只记下了 Cloudflare 的机房，看不到访客";
+"traffic.globe.says" = "{n} 次请求，来自 {m} 个国家和地区，最多的是 {top}";
+"traffic.globe.sum" = "次请求，来自 {m} 个国家和地区";
+"traffic.globe.times" = "{n} 次";
 "traffic.health.down" = "异常";
 "traffic.health.partial" = "有异样";
 "traffic.health.up" = "正常";
@@ -470,6 +494,7 @@
 "traffic.tone.up" = "正常";
 "traffic.unknown" = "未知来源";
 "traffic.view.flow" = "流向";
+"traffic.view.globe" = "地球";
 "traffic.view.orbit" = "星系";
 "traffic.visitors" = "来客";
 "traffic.yes" = "是";
