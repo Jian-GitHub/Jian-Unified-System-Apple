@@ -53,10 +53,10 @@ extension Passkey {
     }
 
     private struct Started: Decodable { var optionsJson, sessionId: String }
+    private struct Options<T: Decodable>: Decodable { var publicKey: T }
     private static func start<T: Decodable>(_ path: String, _ body: [String: String], _ token: String?) async throws -> (T, String) {
         let s: Started = try await Api.run(Api.with(Api.request("passkeys/\(path)/start", key: token, at: Api.account), "POST", body))
-        struct Options: Decodable { var publicKey: T }
-        return (try JSONDecoder().decode(Options.self, from: Data(s.optionsJson.utf8)).publicKey, s.sessionId)
+        return (try JSONDecoder().decode(Options<T>.self, from: Data(s.optionsJson.utf8)).publicKey, s.sessionId)
     }
 
     /// 给已经登录的账户登记这台设备。登记不必验人：刚核对过密码。
@@ -144,7 +144,7 @@ nonisolated extension Passkey {
         return try wrap(["attestationObject": whole.url64, "clientDataJSON": client("create", challenge).url64])
     }
 
-    func assertion(_ challenge: String, _ sign: (Data) async throws -> Data) async throws -> String {
+    func assertion(_ challenge: String, _ sign: @Sendable (Data) async throws -> Data) async throws -> String {
         let auth = facts(0x05), client = client("get", challenge)
         let signature = try await sign(auth + Data(SHA256.hash(data: client)))
         return try wrap(["authenticatorData": auth.url64, "clientDataJSON": client.url64, "signature": signature.url64, "userHandle": user.url64])
@@ -185,7 +185,7 @@ private nonisolated enum Chip {
         return (key.dataRepresentation, key.publicKey.rawRepresentation)
     }
 
-    static func sign(_ chip: Data, why: String) -> (Data) async throws -> Data {
+    static func sign(_ chip: Data, why: String) -> @Sendable (Data) async throws -> Data {
         { try await sign($0, chip, why) }
     }
 
