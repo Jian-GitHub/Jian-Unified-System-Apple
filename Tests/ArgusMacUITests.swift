@@ -9,9 +9,7 @@ final class ArgusMacUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let lang = env["SHOT_LANG"] ?? "en"
-        app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES", "-NSAutoFillHeuristicControllerEnabled", "NO"]
-        // 光标进了密码框，系统会弹出自动填充的小条；测试把它当成拦路的弹窗，去别处找权限询问，一找就是几分钟
-        addUIInterruptionMonitor(withDescription: "自动填充") { _ in true }
+        app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES"]
         app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790", "ARGUS_LOOK": env["SHOT_LOOK"] ?? "Light"]
         app.launchEnvironment["ARGUS_KEY"] = key
         app.launch()
@@ -94,18 +92,13 @@ final class ArgusMacUITests: XCTestCase {
         hit(window.sheets.textFields.firstMatch)
         window.typeText("osaka")
         shoot("d-token-new", window)
-        hit(window.sheets.buttons["save"])
+        // 密码框一得到光标，系统就弹出自动填充的小条；测试把它当成拦路的弹窗，要查几分钟。
+        // 所以确认和密码一口气敲完：框里有了字，小条就不见了。中间的退格只为等框出来。
+        window.typeText("\n" + String(repeating: XCUIKeyboardKey.delete.rawValue, count: 80) + "wrong")
         let secret = window.sheets.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 5))
         shoot("d-token-proof", window)
-        let email = window.sheets.textFields.element(boundBy: 1)
-        if email.exists {
-            hit(email)
-            window.typeKey("a", modifierFlags: .command)
-            window.typeText("demo@example.com\t")
-        }
-        // 光标已经在密码框里，不必去点
-        window.typeText("wrong\n")
+        window.typeText("\n")
         shoot("d-token-wrong", window)
         window.typeKey("a", modifierFlags: .command)
         window.typeText("Correct-Horse-9\n")
