@@ -414,7 +414,7 @@
 "traffic.globe.inside_why" = "自分のネットワークからのため、地図にはありません";
 "traffic.globe.key_from" = "発信元";
 "traffic.globe.key_home" = "あなたのサーバー";
-"traffic.globe.no_city" = "国のみ判明";
+"traffic.globe.no_city" = "国・地域のみ判明";
 "traffic.globe.none" = "この期間に発信元のわかるリクエストはありません。";
 "traffic.globe.nowhere" = "不明";
 "traffic.globe.nowhere_why" = "位置情報データベースにないアドレスです";

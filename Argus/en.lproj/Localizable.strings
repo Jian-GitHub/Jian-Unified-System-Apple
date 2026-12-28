@@ -414,7 +414,7 @@
 "traffic.globe.inside_why" = "From your own network, not on the map";
 "traffic.globe.key_from" = "Origin";
 "traffic.globe.key_home" = "Your servers";
-"traffic.globe.no_city" = "Country only";
+"traffic.globe.no_city" = "Country or region only";
 "traffic.globe.none" = "No requests with a known origin in this period.";
 "traffic.globe.nowhere" = "Unknown";
 "traffic.globe.nowhere_why" = "Not in the location database";

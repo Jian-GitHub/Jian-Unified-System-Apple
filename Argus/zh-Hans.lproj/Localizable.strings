@@ -414,7 +414,7 @@
 "traffic.globe.inside_why" = "来自你自己的网络，不在地图上";
 "traffic.globe.key_from" = "来处";
 "traffic.globe.key_home" = "你的服务器";
-"traffic.globe.no_city" = "只查得到国家";
+"traffic.globe.no_city" = "只查得到国家或地区";
 "traffic.globe.none" = "这段时间没有能说出来处的请求。";
 "traffic.globe.nowhere" = "查不出";
 "traffic.globe.nowhere_why" = "地理库里没有这些地址";

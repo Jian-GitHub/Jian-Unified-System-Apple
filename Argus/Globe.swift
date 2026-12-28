@@ -414,7 +414,7 @@ struct OriginView: View {
         Button { argus.look.land = on ? nil : land } label: {
             VStack(spacing: 5) {
                 HStack(spacing: 8) {
-                    Text(Say.flag(land)).accessibilityHidden(true)
+                    Flag(code: land).accessibilityHidden(true)
                     Text(Say.region(land)).fontWeight(on ? .semibold : .regular)
                     Spacer(minLength: 8)
                     Text(Say.errors(Double(n) / Double(total))).foregroundStyle(.secondary).monospacedDigit()
@@ -437,7 +437,7 @@ struct OriginView: View {
 
     private func row(_ x: Origin, _ total: Int) -> some View {
         HStack(spacing: 10) {
-            Text(x.known ? Say.flag(x.land) : "·").frame(width: 22).accessibilityHidden(true)
+            Group { if x.known { Flag(code: x.land) } else { Text(verbatim: "·") } }.frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(x.title).font(.subheadline.weight(.medium))
                 Text(x.under).font(.caption).foregroundStyle(.secondary)
