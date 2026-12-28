@@ -45,6 +45,7 @@ jobs:
         if: matrix.shape == 'bar'
         run: xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusTests
       - name: 界面测试与截图
+        if: ${{ !cancelled() && env.PHONE }}   # 单元测试没过也走一遍，省得再排一次队
         run: |
           mkdir -p shots
           python3 tools/mock.py &
