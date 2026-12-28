@@ -8,10 +8,11 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      mac: { type: boolean, default: true, description: Mac 走一遍界面 }
       phone: { type: boolean, default: true, description: iPhone 走一遍界面 }
       fold: { type: boolean, default: false, description: 折叠屏也走一遍 }
 permissions: { contents: read }
-concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: "${{ github.event_name != 'workflow_dispatch' }}" }   # 手动跑的排队等，不互相取消
 
 jobs:
   app:
@@ -68,7 +69,8 @@ jobs:
 
   # Mac 的界面，一种语言一台机器，同时走。
   mac-screens:
-    if: github.event_name == 'workflow_dispatch'
+    needs: mac   # 编译不过就只红一处
+    if: github.event_name == 'workflow_dispatch' && inputs.mac
     runs-on: macos-26-intel
     timeout-minutes: 30
     strategy:
@@ -94,6 +96,7 @@ jobs:
         with: { name: "shots-mac-${{ matrix.lang }}", path: shots, if-no-files-found: ignore }
 
   screens:
+    needs: app
     if: github.event_name == 'workflow_dispatch' && inputs.phone
     runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 40
