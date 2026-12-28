@@ -189,6 +189,7 @@ struct AccountView: View {
         }
         .textFieldStyle(.plain)
         .card(14)
+        .frame(maxWidth: 440)
     }
 
     @ViewBuilder

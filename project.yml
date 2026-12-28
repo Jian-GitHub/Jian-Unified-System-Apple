@@ -2,7 +2,7 @@
 name: JUS
 options:
   bundleIdPrefix: com.jianunifiedsystem
-  deploymentTarget: { iOS: "17.4", macOS: "15.0" }
+  deploymentTarget: { iOS: "17.4", macOS: "26.0" }
   developmentLanguage: en
 settings:
   base:

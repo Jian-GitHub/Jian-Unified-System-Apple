@@ -34,6 +34,8 @@ enum Room {
     /// 几排选择叠着放还是并着放。
     static let bars = AnyLayout(VStackLayout(spacing: 10))
     static let glass = AnyShapeStyle(.regularMaterial)
+    /// 只有一条线的图，平时也留着图例。
+    static let legend = false
 }
 
 extension View {
@@ -42,7 +44,7 @@ extension View {
     /// 菜单的样子由标签自己画。
     func bareMenu() -> some View { self }
     /// 弹出来的表单有多大。
-    func sheetSize(_ title: String) -> some View { self }
+    func sheetSize() -> some View { self }
     func wheelDate() -> some View { datePickerStyle(.wheel) }
 }
 
@@ -125,6 +127,8 @@ extension Color {
 enum Room {
     static let card: CGFloat = 190, tap: CGFloat = 28, graph: CGFloat = 560, globe: CGFloat = 440
     static let bars = AnyLayout(HStackLayout(spacing: 16))
+    /// 图并排着，高矮要一样；指针移来移去时也不能忽高忽低。
+    static let legend = true
     /// 系统的材质在 Mac 的窗口里偏灰，盖住了底下的光；换成一层半透明的白。
     static let glass = AnyShapeStyle(Color(nsColor: NSColor(name: nil) { look in
         NSColor.white.withAlphaComponent(look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.075 : 0.62)
@@ -144,12 +148,9 @@ private struct Pressable: ButtonStyle {
 extension View {
     func pressable() -> some View { buttonStyle(Pressable()) }
     func bareMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize() }
-    /// Mac 的表单没有导航栏，标题写在最上面；高度跟着内容，太长才滚。
-    func sheetSize(_ title: String) -> some View {
+    /// 高度跟着内容，太长才滚。
+    func sheetSize() -> some View {
         formStyle(.grouped)
-            .safeAreaInset(edge: .top, spacing: 0) {
-                Text(title).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 4)
-            }
             .frame(width: 480)
             .frame(minHeight: 200, maxHeight: 640)
             .fixedSize(horizontal: false, vertical: true)

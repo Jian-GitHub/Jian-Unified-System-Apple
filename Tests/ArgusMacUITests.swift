@@ -75,11 +75,16 @@ final class ArgusMacUITests: XCTestCase {
         window.coordinate(withNormalizedOffset: .init(dx: 0.999, dy: 0.999)).press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.4)))
         shoot("a-small", window)
         window.typeKey(",", modifierFlags: .command)
-        shoot("b-settings", app.windows.element(boundBy: 0))
-        window.typeKey("w", modifierFlags: .command)
-        window.typeKey("w", modifierFlags: .command)
-        // 窗口都关了，菜单栏里还在
-        let eye = app.menuBars.statusItems.firstMatch
+        shoot("b-settings", XCUIScreen.main)
+    }
+
+    /// 窗口关了，菜单栏里还在。
+    @MainActor
+    func testMenuBar() throws {
+        let app = launch()
+        XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 30))
+        app.windows.firstMatch.typeKey("w", modifierFlags: .command)
+        let eye = app.statusItems.firstMatch
         XCTAssert(eye.waitForExistence(timeout: 5))
         hit(eye)
         shoot("c-menubar", XCUIScreen.main)
@@ -89,6 +94,7 @@ final class ArgusMacUITests: XCTestCase {
     func testSigningIn() throws {
         let app = launch(key: "stale"), window = app.windows.firstMatch, secret = app.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 20))
+        shoot("0-welcome", window)
         let email = app.textFields.firstMatch
         hit(email)
         window.typeKey("a", modifierFlags: .command)
@@ -96,7 +102,7 @@ final class ArgusMacUITests: XCTestCase {
         hit(secret)
         window.typeText("wrong\n")
         sleep(1)
-        shoot("0-welcome", app.windows.firstMatch)
+        shoot("0-welcome-wrong", window)
         hit(secret)
         window.typeKey("a", modifierFlags: .command)
         window.typeText("Correct-Horse-9\n")

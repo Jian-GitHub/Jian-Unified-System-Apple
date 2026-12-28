@@ -207,7 +207,7 @@ struct ServerView: View {
                 Facts(facts: facts(s))
                 ReachPicker(reach: $reach, from: Reach.allCases)
                 if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) { curves(s) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], spacing: 12) { curves(s) }
                 LatencyBlock(query: ["server": String(id)], title: t("network.by_service"), reach: reach == .live ? .day : reach) { line in
                     argus.services.first { $0.id == line.service }?.name ?? "#\(line.service)"
                 }

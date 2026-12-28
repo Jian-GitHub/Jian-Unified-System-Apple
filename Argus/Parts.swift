@@ -510,7 +510,7 @@ struct Curve: View {
                 Text(t("server.no_history")).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 130)
             } else {
                 chart.frame(height: 140)
-                if lines.count > 1 || picked != nil { legend }
+                if Room.legend || lines.count > 1 || picked != nil { legend }
             }
         }
         .card(14)

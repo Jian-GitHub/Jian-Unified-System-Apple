@@ -314,7 +314,7 @@ struct FlowView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) { charts(curve) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12, alignment: .top)], spacing: 12) { charts(curve) }
                 codes
                 if let node { around(node) }
             } else if failure == nil {

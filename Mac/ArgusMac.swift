@@ -15,7 +15,7 @@ struct ArgusMac: App {
             Main()
                 .environment(argus)
                 .onOpenURL { argus.open($0) }
-                .frame(minWidth: 640, minHeight: 460)
+                .frame(minWidth: 680, minHeight: 460)
         }
         .defaultSize(width: 1120, height: 760)
         .commands {

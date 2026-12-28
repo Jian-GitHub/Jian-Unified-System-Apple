@@ -28,7 +28,7 @@ struct Sheet<Content: View>: View {
                 if let failure { Section { Text(failure).foregroundStyle(Color.down) } }
             }
             .disabled(busy)
-            .sheetSize(title)
+            .sheetSize()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -325,7 +325,7 @@ struct Steps<Content: View>: View {
                 }
             }
             .disabled(busy)
-            .sheetSize(title)
+            .sheetSize()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
