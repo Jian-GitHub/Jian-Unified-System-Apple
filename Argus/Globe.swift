@@ -12,7 +12,10 @@ struct Origins: Decodable {
         var lat, lon: Double
     }
     struct Home: Decodable, Equatable { var name: String; var lat, lon: Double }
+    /// 接上了 Cloudflare 才有；`problem` 是它这会儿为什么答不上来。
+    struct Cloudflare: Decodable { var problem: String? }
     var configured, partial: Bool
+    var cloudflare: Cloudflare?
     var nodes: [FlowNode]
     var places: [Place]
     var homes: [Home]
@@ -331,6 +334,9 @@ struct OriginView: View {
         let lands = Dictionary(grouping: rows.filter(\.known), by: \.land).map { (land: $0.key, n: $0.value.reduce(0) { $0 + $1.n }) }.sorted { ($1.n, $0.land) < ($0.n, $1.land) }
         // 换了条件，选着的国家可能不在了
         let land = look.land.flatMap { l in lands.contains { $0.land == l } ? l : nil }
+        if let why = origins.cloudflare?.problem {
+            Text([t("cloudflare.problem.\(why)"), why == "unreachable" ? "" : t("app.on_web")].filter { !$0.isEmpty }.joined(separator: " ")).font(.footnote).foregroundStyle(Color.down).card()
+        }
         if !origins.configured || rows.isEmpty {
             Text(t(origins.configured ? "traffic.globe.none" : "traffic.globe.off")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120).card()
         } else {
@@ -360,7 +366,7 @@ struct OriginView: View {
             } content: {
                 Rows(items: land == nil ? rows : rows.filter { $0.land == land }) { x in row(x, total) }
                     .id("\(land ?? "")\(span.rawValue)\(look.picked)")
-                Text([t("traffic.globe.about"), origins.partial ? t("traffic.globe.partial") : ""].filter { !$0.isEmpty }.joined(separator: " "))
+                Text([t("traffic.globe.about"), origins.cloudflare != nil ? t("traffic.globe.estimate") : "", origins.partial ? t("traffic.globe.partial") : ""].filter { !$0.isEmpty }.joined(separator: " "))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

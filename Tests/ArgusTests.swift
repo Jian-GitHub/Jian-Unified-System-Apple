@@ -116,6 +116,10 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(rows.reduce(0) { $0 + $1.n } == o.hits.reduce(0) { $0 + $1[2] })
     #expect(zip(rows, rows.dropFirst()).allSatisfy { $0.n >= $1.n })
     #expect(rows.filter(\.known).allSatisfy { $0.land.count == 2 })
+    // Cloudflare 上的域名：细到城市的并进那座城市，只知道国家的单列一行
+    let domains = Origin.sum(o, [.server: ["Cloudflare"]])
+    #expect(domains.map(\.n) == [120, 42] && domains.last?.city == "" && domains.last?.land == "NZ")
+    #expect(o.cloudflare != nil && o.cloudflare?.problem == nil)
     // 只看一台机器，就只剩它接待的
     let some = Origin.sum(o, [.server: ["Singapore Relay"]])
     #expect(!some.isEmpty && some.count <= rows.count)

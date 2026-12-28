@@ -69,6 +69,7 @@
 "app.manage" = "管理";
 "app.name_optional" = "名称";
 "app.in_browser" = "请在浏览器里完成登录";
+"app.on_web" = "在网页面板的设置里改。";
 "app.opens_browser" = "会打开浏览器";
 "app.other_ways" = "用 Google 或 GitHub";
 "app.passkey" = "用通行密钥";
@@ -115,6 +116,9 @@
 "channel.test_mail" = "已交给 Hermes，稍后查收邮件。";
 "channel.test_ok" = "已发出，对方接受了。";
 
+"cloudflare.problem.scope" = "令牌缺少权限，需要“区域 · 读取”和“分析 · 读取”，并选上要看的域名。";
+"cloudflare.problem.token" = "令牌不对或已经失效，请换一枚。";
+"cloudflare.problem.unreachable" = "暂时连不上 Cloudflare，稍后会自动再试。";
 "common.cancel" = "取消";
 "common.done" = "完成";
 "common.failed" = "没有成功，请再试一次。";
@@ -335,6 +339,7 @@
 "service.fact.target" = "目标";
 "service.failed" = "失败";
 "service.failed_n" = "失败 {n} 次";
+"service.from" = "探测位置";
 "service.kind.http" = "HTTP";
 "service.kind.metric" = "Prometheus 指标";
 "service.kind.ping" = "Ping";
@@ -414,6 +419,7 @@
 "traffic.globe.about" = "城市按地址估算，可能只准到运营商的机房。Argus 不保存访客的地址。地理数据来自 MaxMind GeoLite2。";
 "traffic.globe.all" = "看全部";
 "traffic.globe.bad" = "没答好 {v}";
+"traffic.globe.estimate" = "Cloudflare 的次数是抽样估算，约每 5 分钟更新。";
 "traffic.globe.inside" = "内网";
 "traffic.globe.inside_why" = "来自你自己的网络，不在地图上";
 "traffic.globe.key_from" = "来处";
@@ -434,6 +440,7 @@
 "traffic.health.partial" = "有异样";
 "traffic.health.up" = "正常";
 "traffic.inbound" = "谁在找它";
+"traffic.kind.domain" = "Cloudflare 上的域名";
 "traffic.kind.outside" = "集群外部，经边车直接放行";
 "traffic.kind.port" = "nginx 转去的本机端口";
 "traffic.kind.service" = "服务，背后没有边车";
@@ -488,6 +495,7 @@
 "traffic.show.rate" = "请求数";
 "traffic.span.1d" = "1 天";
 "traffic.span.1h" = "1 小时";
+"traffic.span.30d" = "30 天";
 "traffic.span.5m" = "5 分钟";
 "traffic.span.6h" = "6 小时";
 "traffic.span.7d" = "7 天";

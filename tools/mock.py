@@ -9,6 +9,9 @@ FILES = {p.stem: json.loads(p.read_text()) for p in HERE.glob("*.json")}
 TAKEN = FILES["snapshot"]["now"]
 BELL = {"on": False}
 ALIAS = {}
+CLOUDFLARE = {"connected": False}
+HOSTS = [{"host": h, "hits": n, "state": s} for h, n, s in [("api.example.com", 61204, "gateway"), ("shop.example.com", 8211, "nginx"), ("blog.example.com", 3416, "on"),
+                                                            ("status.example.com", 1523, "on"), ("old-name-of-the-shop.example.com", 412, "off"), ("www.example.com", 88, "on")]]
 PASSWORD, EDIT = "Correct-Horse-9", "demo-edit"
 ACCOUNT = {"id": "1", "given_name": "明", "middle_name": "", "family_name": "林", "avatar": "", "birthday_year": 1990, "birthday_month": 5, "birthday_day": 4,
            "notification_email": "", "locate": "NZ", "language": "zh", "create_time": "2026-01-01T00:00:00Z", "last_login_time": ""}
@@ -92,6 +95,8 @@ class Mock(BaseHTTPRequestHandler):
                 self.say(fresh({"open": FILES["incidents"]["open"], "past": PAST[(page - 1) * size:page * size], "more": page * size < len(PAST), "total": len(PAST)}))
             case ["phones"]:
                 self.say({"phones": [{"id": 1, "name": "iPhone", "model": "iPhone18,1", "created_at": 0, "seen_at": 0, "bell": BELL["on"], "here": True}]})
+            case ["cloudflare"]:
+                self.say({**CLOUDFLARE, "synced": int(time.time()) - 60, "hosts": HOSTS} if CLOUDFLARE["connected"] else CLOUDFLARE)
             case ["services", "uptime"]:
                 self.say(FILES["uptime"])
             case ["services", "latency"]:
@@ -152,6 +157,12 @@ class Mock(BaseHTTPRequestHandler):
         match parts:
             case ["alias"]:
                 ALIAS[body["thing"]] = body["alias"].strip()
+            case ["cloudflare"]:
+                if self.command == "PUT" and body["token"].strip() in ("wrong", "narrow"):
+                    return self.say({"ok": False, "problem": "token" if body["token"].strip() == "wrong" else "scope"})
+                CLOUDFLARE.update(connected=self.command == "PUT", problem=None)
+            case ["cloudflare", "skip"]:
+                next(h for h in HOSTS if h["host"] == body["host"])["state"] = "off" if body["skip"] else "on"
             case ["ssh", "look"]:
                 return self.say({"failed": "unreachable"} if body["host"] == "192.0.2.1" else {"fingerprint": "SHA256:uTf0Y3Jm8yq2kQz7bB1vE5nXoW9sLcD4hRaGpK6iM2w"})
             case ["ssh", "install"]:

@@ -6,12 +6,19 @@ struct ServicesView: View {
     enum Only { case all, up, trouble }
     @Environment(Argus.self) private var argus
     @State private var only = Only.all
+    /// 从哪里探测：服务器的编号，0 是面板自己；空的是不挑。
+    @State private var from: Set<Int> = []
     @State private var days: Uptime = [:]
     @State private var adding = false
     @State private var editing: Service?
 
+    private var near: [Service] { from.isEmpty ? argus.services : argus.services.filter { !from.isDisjoint(with: $0.eyesFrom) } }
+    private var spots: [(id: Int, name: String)] {
+        let used = Set(argus.services.flatMap(\.eyesFrom)).union(from)
+        return ([(0, t("service.panel"))] + argus.servers.map { ($0.id, $0.name) }).filter { used.contains($0.0) }
+    }
     private var shown: [Service] {
-        argus.services.filter { only == .all || $0.troubled == (only == .trouble) }.sorted { $0.troubled && !$1.troubled }
+        near.filter { only == .all || $0.troubled == (only == .trouble) }.sorted { $0.troubled && !$1.troubled }
     }
 
     var body: some View {
@@ -21,10 +28,10 @@ struct ServicesView: View {
             } else if argus.services.isEmpty {
                 Blank(title: t("service.empty_title"), text: t("settings.services_empty"), icon: "checkmark.circle")
             } else {
-                let bad = argus.services.count { $0.troubled }
+                let bad = near.count { $0.troubled }
                 HStack(spacing: 10) {
-                    Tile(title: t("service.count.all"), color: .accentColor, n: argus.services.count, chosen: false) { only = .all }
-                    Tile(title: t("service.count.up"), color: .up, n: argus.services.count - bad, chosen: only == .up) { only = only == .up ? .all : .up }
+                    Tile(title: t("service.count.all"), color: .accentColor, n: near.count, chosen: false) { only = .all }
+                    Tile(title: t("service.count.up"), color: .up, n: near.count - bad, chosen: only == .up) { only = only == .up ? .all : .up }
                     Tile(title: t("service.count.trouble"), color: bad > 0 ? .down : .secondary, n: bad, chosen: only == .trouble) {
                         only = only == .trouble ? .all : .trouble
                     }
@@ -42,7 +49,28 @@ struct ServicesView: View {
             }
         }
         .page()
-        .toolbar { Button(t("settings.add_service"), systemImage: "plus") { adding = true }.keyboardShortcut("n") }
+        .toolbar {
+            if spots.count > 1 {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Section(t("service.from")) {
+                            ForEach(spots, id: \.id) { x in
+                                Toggle(x.name, isOn: .init { from.contains(x.id) } set: { on in
+                                    if on { from.insert(x.id) } else { from.remove(x.id) }
+                                })
+                            }
+                        }
+                        if !from.isEmpty { Button(t("traffic.clear")) { from = [] } }
+                    } label: {
+                        Label(t("service.from"), systemImage: from.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                    }
+                    .menuIndicator(.hidden)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button(t("settings.add_service"), systemImage: "plus") { adding = true }.keyboardShortcut("n")
+            }
+        }
         .sheet(isPresented: $adding) { ServiceForm(service: nil) }
         .sheet(item: $editing) { ServiceForm(service: $0) }
         .task { await poll(300) { days = try await argus.uptime() } }
@@ -64,6 +92,7 @@ extension Argus {
 }
 
 extension Service {
+    var eyesFrom: [Int] { (panel ? [0] : []) + servers }
     var troubled: Bool { !paused && (health == .down || health == .partial) }
 }
 

@@ -69,6 +69,7 @@
 "app.manage" = "관리";
 "app.name_optional" = "이름";
 "app.in_browser" = "브라우저에서 로그인을 완료하세요";
+"app.on_web" = "웹의 설정에서 바꿀 수 있습니다.";
 "app.opens_browser" = "브라우저가 열립니다";
 "app.other_ways" = "Google 또는 GitHub 사용";
 "app.passkey" = "패스키 사용";
@@ -115,6 +116,9 @@
 "channel.test_mail" = "Hermes에 전달했습니다. 잠시 후 메일을 확인하세요.";
 "channel.test_ok" = "전송했으며 상대가 받았습니다.";
 
+"cloudflare.problem.scope" = "토큰 권한이 부족합니다. 보려는 도메인의 영역 읽기와 분석 읽기 권한이 필요합니다.";
+"cloudflare.problem.token" = "토큰이 잘못되었거나 만료되었습니다. 다른 토큰을 사용하세요.";
+"cloudflare.problem.unreachable" = "지금은 Cloudflare에 연결할 수 없습니다. 잠시 후 자동으로 다시 시도합니다.";
 "common.cancel" = "취소";
 "common.done" = "완료";
 "common.failed" = "실패했습니다. 다시 시도해 주세요.";
@@ -335,6 +339,7 @@
 "service.fact.target" = "대상";
 "service.failed" = "실패";
 "service.failed_n" = "실패 {n}회";
+"service.from" = "확인 위치";
 "service.kind.http" = "HTTP";
 "service.kind.metric" = "Prometheus 지표";
 "service.kind.ping" = "Ping";
@@ -414,6 +419,7 @@
 "traffic.globe.about" = "도시는 주소로 추정한 값이라 통신사 위치까지만 맞을 수 있습니다. 방문자 주소는 저장하지 않습니다. 위치 데이터는 MaxMind GeoLite2입니다.";
 "traffic.globe.all" = "모두 보기";
 "traffic.globe.bad" = "4xx·5xx {v}";
+"traffic.globe.estimate" = "Cloudflare의 횟수는 표본으로 추정한 값이며 약 5분마다 업데이트됩니다.";
 "traffic.globe.inside" = "내부 네트워크";
 "traffic.globe.inside_why" = "내 네트워크에서 온 요청이라 지도에 없습니다";
 "traffic.globe.key_from" = "출발지";
@@ -434,6 +440,7 @@
 "traffic.health.partial" = "일부 이상";
 "traffic.health.up" = "정상";
 "traffic.inbound" = "호출하는 쪽";
+"traffic.kind.domain" = "Cloudflare의 도메인";
 "traffic.kind.outside" = "클러스터 외부(그대로 통과)";
 "traffic.kind.port" = "nginx가 전달하는 로컬 포트";
 "traffic.kind.service" = "사이드카 없는 서비스";
@@ -488,6 +495,7 @@
 "traffic.show.rate" = "요청 수";
 "traffic.span.1d" = "1일";
 "traffic.span.1h" = "1시간";
+"traffic.span.30d" = "30일";
 "traffic.span.5m" = "5분";
 "traffic.span.6h" = "6시간";
 "traffic.span.7d" = "7일";

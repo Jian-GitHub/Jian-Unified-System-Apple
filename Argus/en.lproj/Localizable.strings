@@ -69,6 +69,7 @@
 "app.manage" = "Manage";
 "app.name_optional" = "Name";
 "app.in_browser" = "Finish signing in in your browser";
+"app.on_web" = "Change it in Settings on the web.";
 "app.opens_browser" = "Opens your browser";
 "app.other_ways" = "Use Google or GitHub";
 "app.passkey" = "Use a passkey";
@@ -115,6 +116,9 @@
 "channel.test_mail" = "Handed to Hermes. Check your inbox shortly.";
 "channel.test_ok" = "Sent and accepted.";
 
+"cloudflare.problem.scope" = "This token lacks access. It needs Zone Read and Analytics Read for the domains you want to see.";
+"cloudflare.problem.token" = "This token is wrong or no longer valid. Use another one.";
+"cloudflare.problem.unreachable" = "Can’t reach Cloudflare right now. Argus will try again shortly.";
 "common.cancel" = "Cancel";
 "common.done" = "Done";
 "common.failed" = "That didn't work. Please try again.";
@@ -335,6 +339,7 @@
 "service.fact.target" = "Target";
 "service.failed" = "Failed";
 "service.failed_n" = "{n} failure | {n} failures";
+"service.from" = "Checked from";
 "service.kind.http" = "HTTP";
 "service.kind.metric" = "Prometheus metric";
 "service.kind.ping" = "Ping";
@@ -414,6 +419,7 @@
 "traffic.globe.about" = "Cities are estimated from addresses and may only be as close as the visitor’s network provider. Argus doesn’t store visitor addresses. Location data by MaxMind GeoLite2.";
 "traffic.globe.all" = "Show all";
 "traffic.globe.bad" = "{v} 4xx or 5xx";
+"traffic.globe.estimate" = "Cloudflare counts are sampled estimates, updated about every 5 minutes.";
 "traffic.globe.inside" = "Private network";
 "traffic.globe.inside_why" = "From your own network, not on the map";
 "traffic.globe.key_from" = "Origin";
@@ -434,6 +440,7 @@
 "traffic.health.partial" = "Degraded";
 "traffic.health.up" = "Healthy";
 "traffic.inbound" = "Callers";
+"traffic.kind.domain" = "Domain on Cloudflare";
 "traffic.kind.outside" = "Outside the cluster, passed straight through";
 "traffic.kind.port" = "Local port nginx forwards to";
 "traffic.kind.service" = "Service without a sidecar";
@@ -488,6 +495,7 @@
 "traffic.show.rate" = "Requests";
 "traffic.span.1d" = "1 day";
 "traffic.span.1h" = "1 hr";
+"traffic.span.30d" = "30 days";
 "traffic.span.5m" = "5 min";
 "traffic.span.6h" = "6 hr";
 "traffic.span.7d" = "7 days";

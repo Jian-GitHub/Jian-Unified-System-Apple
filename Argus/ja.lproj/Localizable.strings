@@ -69,6 +69,7 @@
 "app.manage" = "管理";
 "app.name_optional" = "名前";
 "app.in_browser" = "ブラウザでサインインを完了してください";
+"app.on_web" = "Web 版の設定で変更できます。";
 "app.opens_browser" = "ブラウザが開きます";
 "app.other_ways" = "Google または GitHub を使う";
 "app.passkey" = "パスキーを使う";
@@ -115,6 +116,9 @@
 "channel.test_mail" = "Hermes に渡しました。まもなくメールが届きます。";
 "channel.test_ok" = "送信し、受け付けられました。";
 
+"cloudflare.problem.scope" = "トークンの権限が足りません。見たいドメインの「ゾーン：読み取り」と「分析：読み取り」が必要です。";
+"cloudflare.problem.token" = "トークンが正しくないか、無効になっています。別のトークンを使ってください。";
+"cloudflare.problem.unreachable" = "Cloudflare に接続できません。しばらくして自動で再試行します。";
 "common.cancel" = "キャンセル";
 "common.done" = "完了";
 "common.failed" = "うまくいきませんでした。もう一度お試しください。";
@@ -335,6 +339,7 @@
 "service.fact.target" = "対象";
 "service.failed" = "失敗";
 "service.failed_n" = "失敗 {n} 回";
+"service.from" = "監視元";
 "service.kind.http" = "HTTP";
 "service.kind.metric" = "Prometheus メトリクス";
 "service.kind.ping" = "Ping";
@@ -414,6 +419,7 @@
 "traffic.globe.about" = "都市はアドレスからの推定で、通信事業者の拠点までしか絞れないことがあります。訪問者のアドレスは保存しません。位置情報は MaxMind GeoLite2 によるものです。";
 "traffic.globe.all" = "すべて表示";
 "traffic.globe.bad" = "4xx・5xx {v}";
+"traffic.globe.estimate" = "Cloudflare の回数はサンプリングによる推定値で、約 5 分ごとに更新されます。";
 "traffic.globe.inside" = "内部ネットワーク";
 "traffic.globe.inside_why" = "自分のネットワークからのため、地図にはありません";
 "traffic.globe.key_from" = "発信元";
@@ -434,6 +440,7 @@
 "traffic.health.partial" = "一部に異常";
 "traffic.health.up" = "正常";
 "traffic.inbound" = "呼び出し元";
+"traffic.kind.domain" = "Cloudflare のドメイン";
 "traffic.kind.outside" = "クラスター外部（そのまま通過）";
 "traffic.kind.port" = "nginx の転送先のローカルポート";
 "traffic.kind.service" = "サイドカーのないサービス";
@@ -488,6 +495,7 @@
 "traffic.show.rate" = "リクエスト数";
 "traffic.span.1d" = "1 日";
 "traffic.span.1h" = "1 時間";
+"traffic.span.30d" = "30 日";
 "traffic.span.5m" = "5 分";
 "traffic.span.6h" = "6 時間";
 "traffic.span.7d" = "7 日";

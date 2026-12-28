@@ -4,14 +4,17 @@
 import SwiftUI
 
 enum FlowSpan: String, CaseIterable {
-    case m5 = "5m", h1 = "1h", h6 = "6h", d1 = "1d", d7 = "7d"
+    case m5 = "5m", h1 = "1h", h6 = "6h", d1 = "1d", d7 = "7d", d30 = "30d"
+    /// 图没有留三十天那么久，只有地球有。
+    static let flow = allCases.filter { $0 != .d30 }
 }
 
 struct SpanPicker: View {
     @Binding var span: FlowSpan
+    var all = FlowSpan.flow
     var body: some View {
         Picker(t("range.label"), selection: $span) {
-            ForEach(FlowSpan.allCases, id: \.self) { Text(t("traffic.span.\($0.rawValue)")).tag($0) }
+            ForEach(all, id: \.self) { Text(t("traffic.span.\($0.rawValue)")).tag($0) }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -84,7 +87,7 @@ struct TrafficView: View {
                     }
                     .pickerStyle(.segmented)
         .labelsHidden()
-                    SpanPicker(span: $span)
+                    SpanPicker(span: $span, all: look.view == .globe ? FlowSpan.allCases : FlowSpan.flow)
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
                 if look.view == .globe, let origins, let flow {
@@ -112,10 +115,11 @@ struct TrafficView: View {
                 Label(t("traffic.fold.label"), systemImage: "ellipsis")
             }
         }
+        .onChange(of: look.view) { if look.view != .globe, span == .d30 { span = .h1 } }
         .task(id: "\(span.rawValue)\(look.view == .globe)") {
             while !Task.isCancelled {
                 do {
-                    flow = try await argus.api?.get("traffic", ["range": span.rawValue])
+                    flow = try await argus.api?.get("traffic", ["range": (span == .d30 ? .d7 : span).rawValue])
                     if look.view == .globe { origins = try await argus.api?.get("traffic/origins", ["range": span.rawValue]) }
                     failure = nil
                 } catch {
