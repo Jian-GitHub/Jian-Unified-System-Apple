@@ -98,14 +98,7 @@ final class ArgusMacUITests: XCTestCase {
         let email = app.textFields.firstMatch
         hit(email)
         window.typeKey("a", modifierFlags: .command)
-        window.typeText("demo@example.com")
-        hit(secret)
-        window.typeText("wrong\n")
-        sleep(1)
-        shoot("0-welcome-wrong", window)
-        hit(secret)
-        window.typeKey("a", modifierFlags: .command)
-        window.typeText("Correct-Horse-9\n")
+        window.typeText("demo@example.com\tCorrect-Horse-9\n")
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 20))
     }
 }

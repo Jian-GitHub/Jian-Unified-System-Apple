@@ -179,7 +179,7 @@ struct Glance: View {
             .buttonStyle(.borderless)
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
-        .frame(width: 300)
+        .frame(width: 340)
     }
 
     private var header: some View {
@@ -200,7 +200,7 @@ struct Glance: View {
         Group {
             if let x = s.state {
                 HStack(spacing: 10) {
-                    Text("CPU " + Say.percent(x.cpu, 0)).frame(width: 62, alignment: .trailing)
+                    Text("CPU " + Say.percent(x.cpu, 0)).frame(width: 58, alignment: .trailing)
                     Text("\(t("metric.short.mem")) \(Say.percent(s.memory, 0))").frame(width: 66, alignment: .trailing)
                 }
             } else {
