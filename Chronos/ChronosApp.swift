@@ -58,14 +58,11 @@ struct ClockView: View {
 
     var body: some View {
         GeometryReader { room in
-            let tall = room.size.height > room.size.width
-            let look = CardLook(
-                width: tall ? min(room.size.width * 0.37, room.size.height * 0.15) : min(room.size.width * 0.114, room.size.height * 0.46),
-                dark: scheme == .dark)
+            let look = CardLook(width: min(room.size.width * 0.114, room.size.height * 0.46), dark: scheme == .dark)
             TimelineView(.periodic(from: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)), by: 1)) { tick in
                 let now = choices.era == .jus ? Moment.jus(tick.date) : .local(tick.date)
                 ZStack(alignment: .topTrailing) {
-                    clock(now, look, tall)
+                    clock(now, look)
                     Text(now.dateText)
                         .font(.custom("Helvetica Neue", size: 17, relativeTo: .body).monospacedDigit())
                         .foregroundStyle(look.quiet)
@@ -84,11 +81,10 @@ struct ClockView: View {
         .onChange(of: scheme, initial: true) { choices.showingDark = scheme == .dark }
     }
 
-    private func clock(_ now: Moment, _ look: CardLook, _ tall: Bool) -> some View {
-        let line = tall ? AnyLayout(VStackLayout(spacing: look.width * 0.26)) : AnyLayout(HStackLayout(spacing: look.width * 0.26))
-        return line {
+    private func clock(_ now: Moment, _ look: CardLook) -> some View {
+        HStack(spacing: look.width * 0.26) {
             ForEach(Array(now.pairs.enumerated()), id: \.offset) { i, pair in
-                if i > 0, !tall { colon(look) }
+                if i > 0 { colon(look) }
                 HStack(spacing: look.width * 0.08) {
                     FlipCard(digit: pair.first!, look: look)
                     FlipCard(digit: pair.last!, look: look)
