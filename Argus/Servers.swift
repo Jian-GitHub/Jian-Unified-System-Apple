@@ -53,14 +53,21 @@ struct ServersView: View {
         }
         .page()
         .toolbar {
-            Menu {
-                Picker(t("overview.sort"), selection: $order) {
-                    ForEach(Order.allCases, id: \.self) { Text(t("overview.sorts.\($0.rawValue)")).tag($0) }
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    // 摊开放在菜单里；收着的那种，Mac 会在工具栏下面漏出一小块底色
+                    Picker(t("overview.sort"), selection: $order) {
+                        ForEach(Order.allCases, id: \.self) { Text(t("overview.sorts.\($0.rawValue)")).tag($0) }
+                    }
+                    .pickerStyle(.inline).labelsHidden()
+                } label: {
+                    Label(t("overview.sort"), systemImage: "arrow.up.arrow.down")
                 }
-            } label: {
-                Label(t("overview.sort"), systemImage: "arrow.up.arrow.down")
+                .menuIndicator(.hidden)
             }
-            Button(t("settings.add_server"), systemImage: "plus") { adding = true }.keyboardShortcut("n")
+            ToolbarItem(placement: .primaryAction) {
+                Button(t("settings.add_server"), systemImage: "plus") { adding = true }.keyboardShortcut("n")
+            }
         }
         .sheet(isPresented: $adding) { AddServer() }
         .sheet(item: $task) { $0.form }
