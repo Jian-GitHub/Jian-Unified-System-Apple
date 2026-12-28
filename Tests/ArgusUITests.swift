@@ -136,19 +136,16 @@ final class ArgusUITests: XCTestCase {
         open("tokens")
         try shoot("f-tokens-first")
         app.buttons["add"].tap()
-        app.textFields.firstMatch.tap()
-        app.textFields.firstMatch.typeText("osaka")
+        type("osaka", into: app.textFields.firstMatch)
         try shoot("f-token-new")
         app.buttons["save"].tap()
         let secret = app.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 5))
         let email = app.textFields.element(boundBy: 1)
         if email.exists {
-            email.tap()
-            email.typeText("demo@example.com")
+            type("demo@example.com", into: email)
         }
-        secret.tap()
-        secret.typeText("Correct-Horse-9")
+        type("Correct-Horse-9", into: secret)
         try shoot("f-token-proof")
         app.buttons["save"].tap()
         XCTAssert(secret.waitForNonExistence(timeout: 10))
@@ -162,15 +159,27 @@ final class ArgusUITests: XCTestCase {
         XCTAssert(app.buttons["save"].waitForNonExistence(timeout: 10))
     }
 
+    /// 机器慢时，点了框光标要过一会儿才到；没到就再点一次。
+    @MainActor
+    private func type(_ text: String, into box: XCUIElement) {
+        XCTAssert(box.waitForExistence(timeout: 20))
+        for _ in 0..<5 {
+            box.tap()
+            for _ in 0..<10 {
+                if box.value(forKey: "hasKeyboardFocus") as? Bool == true { return box.typeText(text) }
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        XCTFail("光标进不去：\(box)")
+    }
+
     @MainActor
     private func fill(_ app: XCUIApplication, _ password: String = "Correct-Horse-9") {
         let email = app.textFields.firstMatch
         XCTAssert(email.waitForExistence(timeout: 20))
-        email.tap()
-        if (email.value as? String)?.contains("@") != true { email.typeText("demo@example.com") }
+        if (email.value as? String)?.contains("@") != true { type("demo@example.com", into: email) }
         let secret = app.secureTextFields.firstMatch
-        secret.tap()
-        secret.typeText(password)
+        type(password, into: secret)
     }
 
     /// 登录就在应用里：填错说错，填对进去。

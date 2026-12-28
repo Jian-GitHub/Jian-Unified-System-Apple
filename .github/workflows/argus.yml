@@ -104,6 +104,7 @@ jobs:
       fail-fast: false
       matrix:
         shape: ${{ fromJSON(inputs.fold && '["bar","fold"]' || '["bar"]') }}
+        look: [light, dark]   # 各用一台机器：一台跑两遍，越跑越慢
     steps:
       - uses: actions/checkout@v5
       - name: XcodeGen   # 直接取发布包：Homebrew 已不再支持 Intel
@@ -126,13 +127,10 @@ jobs:
           mkdir -p shots
           python3 tools/mock.py &
           export TEST_RUNNER_SHOTS="$PWD/shots"
-          (while sleep 120; do xcrun simctl io "$PHONE" screenshot "shots/now-$(date +%H%M).png" 2>/dev/null; uptime; done) &   # 卡住时看得见停在哪
-          one() {
-            xcrun simctl ui "$PHONE" appearance "$2"
-            TEST_RUNNER_SHOT_NAME="$1-$2-${{ matrix.shape }}" TEST_RUNNER_SHOT_LANG="$1" \
-              xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusUITests
-          }
-          one ${{ matrix.shape == 'fold' && 'ja' || 'zh-Hans' }} light && one ${{ matrix.shape == 'fold' && 'ko' || 'en' }} dark
+          case "${{ matrix.shape }}-${{ matrix.look }}" in bar-light) L=zh-Hans;; bar-dark) L=en;; fold-light) L=ja;; *) L=ko;; esac
+          xcrun simctl ui "$PHONE" appearance ${{ matrix.look }}
+          TEST_RUNNER_SHOT_NAME="$L-${{ matrix.look }}-${{ matrix.shape }}" TEST_RUNNER_SHOT_LANG="$L" \
+            xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusUITests
       - name: 闪退记录
         if: failure()
         run: |
@@ -141,7 +139,7 @@ jobs:
           done
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: "shots-${{ matrix.shape }}", path: shots, if-no-files-found: ignore }
+        with: { name: "shots-${{ matrix.shape }}-${{ matrix.look }}", path: shots, if-no-files-found: ignore }
 
   publish:
     needs: [app, mac]

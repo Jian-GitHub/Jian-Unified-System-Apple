@@ -127,7 +127,7 @@ struct ServerCard: View {
                 HStack(spacing: 5) { about; Spacer(minLength: 0) }.frame(height: 16)
             }
             // 不在线的也按有读数的那样排，只是看不见：同一组卡片一样大
-            figures(server.state).opacity(server.state == nil ? 0 : 1).overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 7) { figures(server.state) }.opacity(server.state == nil ? 0 : 1).overlay(alignment: .topLeading) {
                 if server.state == nil {
                     Text(server.lastSeen > 0 ? t("server.last_seen", ["ago": Say.span(argus.now - server.lastSeen, long: true)]) : t("server.never_seen"))
                         .font(.caption).foregroundStyle(Color.quiet)

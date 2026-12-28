@@ -28,7 +28,7 @@ final class ArgusMacUITests: XCTestCase {
     /// 按坐标点，键也敲给窗口而不是整个应用：GitHub 的机器上，一数到苹果菜单里的“最近使用的项目”就卡住。
     @MainActor
     private func hit(_ x: XCUIElement) {
-        XCTAssert(x.waitForExistence(timeout: 10))
+        XCTAssert(x.waitForExistence(timeout: 40))
         x.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).click()
     }
 
@@ -42,7 +42,8 @@ final class ArgusMacUITests: XCTestCase {
         let app = launch(), window = app.windows.firstMatch
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 30))
         shoot("1-servers", window)
-        window.typeKey("n", modifierFlags: .command)
+        hit(window.buttons["add"])
+        XCTAssert(window.buttons["add.way.1"].waitForExistence(timeout: 40))
         shoot("1-servers-add", window)
         hit(window.buttons["add.way.1"])
         shoot("1-servers-add-ssh", window)
