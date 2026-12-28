@@ -66,6 +66,9 @@ final class Life: NSObject, NSApplicationDelegate {
     private var awake: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["ARGUS_LOOK"] == "Dark" { NSApp.appearance = NSAppearance(named: .darkAqua) }
+        #endif
         // 窗口都关着时，系统也别让它打盹；电脑该睡还是睡
         awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching servers")
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)

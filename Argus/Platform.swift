@@ -33,6 +33,7 @@ enum Room {
     static let card: CGFloat = 158, tap: CGFloat = 44, graph: CGFloat = 460, globe: CGFloat = 340
     /// 几排选择叠着放还是并着放。
     static let bars = AnyLayout(VStackLayout(spacing: 10))
+    static let glass = AnyShapeStyle(.regularMaterial)
 }
 
 extension View {
@@ -124,6 +125,10 @@ extension Color {
 enum Room {
     static let card: CGFloat = 190, tap: CGFloat = 28, graph: CGFloat = 560, globe: CGFloat = 440
     static let bars = AnyLayout(HStackLayout(spacing: 16))
+    /// 系统的材质在 Mac 的窗口里偏灰，盖住了底下的光；换成一层半透明的白。
+    static let glass = AnyShapeStyle(Color(nsColor: NSColor(name: nil) { look in
+        NSColor.white.withAlphaComponent(look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.075 : 0.62)
+    }))
 }
 
 /// 指针移上去颜色深一点，按下去再深一点。

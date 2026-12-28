@@ -78,8 +78,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP" && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: 界面测试与截图
         run: |
-          python3 tools/mock.py &
-          if [ "${{ matrix.look }}" = Dark ]; then defaults write -g AppleInterfaceStyle Dark; fi
+          sudo python3 tools/mock.py &   # 不用 root，系统会弹窗问它能不能访问本地网络，正好挡住截图
           TEST_RUNNER_SHOT_LANG="${{ matrix.lang }}" TEST_RUNNER_SHOT_LOOK="${{ matrix.look }}" \
             xcodebuild test -project JUS.xcodeproj -scheme ArgusMac -destination 'platform=macOS' -derivedDataPath build -resultBundlePath shots.xcresult -only-testing:ArgusMacUITests
       - if: always()

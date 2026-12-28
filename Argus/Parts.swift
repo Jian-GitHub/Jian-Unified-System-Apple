@@ -218,7 +218,7 @@ extension View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: shape)
+            .background(Room.glass, in: shape)
             .overlay {
                 shape.strokeBorder(
                     LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08), .white.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing),

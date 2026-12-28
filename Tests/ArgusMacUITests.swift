@@ -9,8 +9,8 @@ final class ArgusMacUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let lang = env["SHOT_LANG"] ?? "en"
-        app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES", "-AppleInterfaceStyle", env["SHOT_LOOK"] ?? "Light"]
-        app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790"]
+        app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES"]
+        app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790", "ARGUS_LOOK": env["SHOT_LOOK"] ?? "Light"]
         app.launchEnvironment["ARGUS_KEY"] = key
         app.launch()
         return app
@@ -25,7 +25,7 @@ final class ArgusMacUITests: XCTestCase {
         add(x)
     }
 
-    /// 按坐标点：GitHub 的机器上，直接点元素要先等一分钟，看有没有别的窗口挡着。
+    /// 按坐标点，键也敲给窗口而不是整个应用：GitHub 的机器上，一数到苹果菜单里的“最近使用的项目”就卡住。
     @MainActor
     private func hit(_ x: XCUIElement) {
         XCTAssert(x.waitForExistence(timeout: 10))
@@ -42,17 +42,17 @@ final class ArgusMacUITests: XCTestCase {
         let app = launch(), window = app.windows.firstMatch
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 30))
         shoot("1-servers", window)
-        app.typeKey("n", modifierFlags: .command)
+        window.typeKey("n", modifierFlags: .command)
         shoot("1-servers-add", window)
-        app.typeKey(.escape, modifierFlags: [])
+        window.typeKey(.escape, modifierFlags: [])
         hit(card(app, "Tokyo Edge"))
         shoot("2-server", window)
-        app.typeKey("[", modifierFlags: .command)
-        app.typeKey("2", modifierFlags: .command)
+        window.typeKey("[", modifierFlags: .command)
+        window.typeKey("2", modifierFlags: .command)
         shoot("3-services", window)
         hit(card(app, "%"))
         shoot("4-service", window)
-        app.typeKey("3", modifierFlags: .command)
+        window.typeKey("3", modifierFlags: .command)
         shoot("5-traffic", window)
         // 分段选择在 Mac 上是一组单选
         let ways = window.radioGroups.firstMatch.radioButtons
@@ -64,20 +64,20 @@ final class ArgusMacUITests: XCTestCase {
         let middle = window.coordinate(withNormalizedOffset: .init(dx: 0.7, dy: 0.5))
         middle.press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)))
         shoot("7-globe-turned", window)
-        app.typeKey("4", modifierFlags: .command)
+        window.typeKey("4", modifierFlags: .command)
         shoot("8-incidents", window)
         let rows = window.outlines.firstMatch.cells
         for (i, name) in [(5, "9-rules"), (6, "9-channels"), (7, "9-account")] {
             hit(rows.element(boundBy: i))
             shoot(name, window)
         }
-        app.typeKey("1", modifierFlags: .command)
+        window.typeKey("1", modifierFlags: .command)
         window.coordinate(withNormalizedOffset: .init(dx: 0.999, dy: 0.999)).press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.4)))
         shoot("a-small", window)
-        app.typeKey(",", modifierFlags: .command)
+        window.typeKey(",", modifierFlags: .command)
         shoot("b-settings", app.windows.element(boundBy: 0))
-        app.typeKey("w", modifierFlags: .command)
-        app.typeKey("w", modifierFlags: .command)
+        window.typeKey("w", modifierFlags: .command)
+        window.typeKey("w", modifierFlags: .command)
         // 窗口都关了，菜单栏里还在
         let eye = app.menuBars.statusItems.firstMatch
         XCTAssert(eye.waitForExistence(timeout: 5))
@@ -87,19 +87,19 @@ final class ArgusMacUITests: XCTestCase {
 
     @MainActor
     func testSigningIn() throws {
-        let app = launch(key: "stale"), secret = app.secureTextFields.firstMatch
+        let app = launch(key: "stale"), window = app.windows.firstMatch, secret = app.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 20))
         let email = app.textFields.firstMatch
         hit(email)
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText("demo@example.com")
+        window.typeKey("a", modifierFlags: .command)
+        window.typeText("demo@example.com")
         hit(secret)
-        app.typeText("wrong\n")
+        window.typeText("wrong\n")
         sleep(1)
         shoot("0-welcome", app.windows.firstMatch)
         hit(secret)
-        app.typeKey("a", modifierFlags: .command)
-        app.typeText("Correct-Horse-9\n")
+        window.typeKey("a", modifierFlags: .command)
+        window.typeText("Correct-Horse-9\n")
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 20))
     }
 }

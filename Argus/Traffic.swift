@@ -131,7 +131,7 @@ struct TrafficView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if look.filtered {
-                    Button { look.picked = [:] } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).padding(9).background(.regularMaterial, in: Circle()) }
+                    Button { look.picked = [:] } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).padding(9).background(Room.glass, in: Circle()) }
                         .buttonStyle(.plain).accessibilityLabel(t("traffic.clear"))
                 }
                 ForEach(look.view == .globe ? FlowPick.nodes : FlowPick.allCases) { k in
@@ -162,7 +162,7 @@ struct TrafficView: View {
             .font(.subheadline)
             .foregroundStyle(on.isEmpty ? Color.primary : .accentColor)
             .padding(.horizontal, 13).padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
+            .background(Room.glass, in: Capsule())
             .overlay { Capsule().strokeBorder(on.isEmpty ? Color.primary.opacity(0.1) : .accentColor.opacity(0.6), lineWidth: 1) }
         }
         .bareMenu()
