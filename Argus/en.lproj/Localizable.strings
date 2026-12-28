@@ -7,7 +7,7 @@
 "account.everywhere" = "Sign out other devices";
 "account.everywhere_hint" = "Apollo is signed out everywhere else.";
 "account.family" = "Last name";
-"account.gate" = "Confirm your password before changing your account.";
+"account.gate" = "Before changing your account, confirm it’s you.";
 "account.given" = "First name";
 "account.made_on" = "Created {d}";
 "account.middle" = "Middle name (optional)";
@@ -68,6 +68,9 @@
 "app.make_command" = "Create Install Command";
 "app.manage" = "Manage";
 "app.name_optional" = "Name";
+"app.in_browser" = "Finish signing in in your browser";
+"app.opens_browser" = "Opens your browser";
+"app.other_ways" = "Use Google, GitHub or an existing passkey";
 "app.password" = "Password";
 "app.plan" = "Plan or note";
 "app.region" = "Region code";
@@ -77,7 +80,7 @@
 "app.too_many" = "Too many tries. Wait 15 minutes, then try again.";
 "app.unlock" = "Confirm it’s you before making changes.";
 "app.welcome" = "Keep an eye on your servers and services.";
-"app.wrong_password" = "That email or password isn’t right. If you signed up with Google or GitHub, set a password on your Apollo account page first.";
+"app.wrong_password" = "That email or password isn’t right. If you signed up with Google or GitHub and never set a password, sign in that way.";
 
 "bell.bad" = "That isn't a Bark URL. Copy it again from Bark.";
 "bell.failed" = "Not delivered: {e}";
@@ -215,6 +218,22 @@
 "pager.shown" = "{a}–{b} of {n}";
 "pager.size" = "Rows per page";
 
+"pass.add" = "Turn on {how} for this device";
+"pass.code" = "device password";
+"pass.drop" = "Remove the passkey {name}?";
+"pass.drop_body" = "It can no longer be used to sign in.";
+"pass.enable" = "Turn on";
+"pass.face" = "Face ID";
+"pass.failed" = "Couldn’t turn it on";
+"pass.gone" = "This device’s passkey was removed. Sign in with your password.";
+"pass.here" = "This device";
+"pass.later" = "Not now";
+"pass.offer" = "Use {how} next time?";
+"pass.offer_body" = "Argus keeps a passkey in this device’s Secure Enclave and adds it to your Apollo account.";
+"pass.title" = "Passkeys";
+"pass.touch" = "Touch ID";
+"pass.use" = "Continue with {how}";
+"pass.why" = "sign in to your Apollo account";
 "range.1d" = "1 day";
 "range.30d" = "30 days";
 "range.7d" = "7 days";

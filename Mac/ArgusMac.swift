@@ -13,6 +13,7 @@ struct ArgusMac: App {
     var body: some Scene {
         Window("Argus", id: "main") {
             Main()
+                .modifier(PasskeyOffer())
                 .environment(argus)
                 .onOpenURL { argus.open($0) }
                 .frame(minWidth: 680, minHeight: 460)

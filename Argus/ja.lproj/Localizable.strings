@@ -7,7 +7,7 @@
 "account.everywhere" = "ほかのデバイスからサインアウト";
 "account.everywhere_hint" = "ほかの場所の Apollo はすべてサインアウトされます。";
 "account.family" = "姓";
-"account.gate" = "アカウントを変更する前に、パスワードを確認します。";
+"account.gate" = "アカウントを変更する前に、本人確認をします。";
 "account.given" = "名";
 "account.made_on" = "{d} に作成";
 "account.middle" = "ミドルネーム（任意）";
@@ -68,6 +68,9 @@
 "app.make_command" = "インストールコマンドを作成";
 "app.manage" = "管理";
 "app.name_optional" = "名前";
+"app.in_browser" = "ブラウザでサインインを完了してください";
+"app.opens_browser" = "ブラウザが開きます";
+"app.other_ways" = "Google、GitHub、既存のパスキーを使う";
 "app.password" = "パスワード";
 "app.plan" = "プランまたはメモ";
 "app.region" = "地域コード";
@@ -77,7 +80,7 @@
 "app.too_many" = "試行回数が多すぎます。15 分ほど待ってからもう一度お試しください。";
 "app.unlock" = "変更する前に本人確認を行います。";
 "app.welcome" = "サーバーとサービスを見守ります。";
-"app.wrong_password" = "メールアドレスまたはパスワードが違います。Google や GitHub で登録した場合は、先に Apollo のアカウントページでパスワードを設定してください。";
+"app.wrong_password" = "メールアドレスまたはパスワードが違います。Google や GitHub で登録し、パスワードを設定していない場合は、その方法でサインインしてください。";
 
 "bell.bad" = "BarkのURLではありません。Barkからコピーし直してください。";
 "bell.failed" = "届きませんでした：{e}";
@@ -215,6 +218,22 @@
 "pager.shown" = "{n} 件中 {a}–{b} 件";
 "pager.size" = "1 ページの件数";
 
+"pass.add" = "このデバイスで{how}を使う";
+"pass.code" = "デバイスのパスワード";
+"pass.drop" = "パスキー「{name}」を削除しますか？";
+"pass.drop_body" = "今後、このパスキーではサインインできません。";
+"pass.enable" = "オンにする";
+"pass.face" = "Face ID";
+"pass.failed" = "オンにできませんでした";
+"pass.gone" = "このデバイスのパスキーは削除されました。パスワードでサインインしてください。";
+"pass.here" = "このデバイス";
+"pass.later" = "あとで";
+"pass.offer" = "次回から{how}でサインインしますか？";
+"pass.offer_body" = "このデバイスのセキュリティチップにパスキーを保存し、Apollo アカウントに登録します。";
+"pass.title" = "パスキー";
+"pass.touch" = "Touch ID";
+"pass.use" = "{how}で続ける";
+"pass.why" = "Apollo アカウントにサインイン";
 "range.1d" = "1 日";
 "range.30d" = "30 日";
 "range.7d" = "7 日";

@@ -10,7 +10,7 @@ final class ArgusMacUITests: XCTestCase {
         let app = XCUIApplication()
         let lang = env["SHOT_LANG"] ?? "en"
         app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES"]
-        app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790", "ARGUS_LOOK": env["SHOT_LOOK"] ?? "Light"]
+        app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790", "ARGUS_LOOK": env["SHOT_LOOK"] ?? "Light", "ARGUS_CHIP": "soft"]
         app.launchEnvironment["ARGUS_KEY"] = key
         app.launch()
         return app
@@ -95,11 +95,31 @@ final class ArgusMacUITests: XCTestCase {
         let app = launch(key: "stale"), window = app.windows.firstMatch, secret = app.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 20))
         shoot("0-welcome", window)
-        XCTAssertEqual(window.scrollViews.firstMatch.buttons.count, 1, "登录页只有“登录”，没有去网页的路")
         let email = app.textFields.firstMatch
         hit(email)
         window.typeKey("a", modifierFlags: .command)
         window.typeText("demo@example.com\tCorrect-Horse-9\n")
+        // 刚登录完问一句要不要开启，默认的那个键就是“开启”
+        XCTAssert(window.sheets.firstMatch.waitForExistence(timeout: 20))
+        shoot("0-offer", window)
+        window.typeKey(.return, modifierFlags: [])
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 20))
+        sleep(2)
+        // 账户页与登录页都能用它继续
+        hit(window.outlines.firstMatch.cells.element(boundBy: 7))
+        shoot("0-account-gate", window)
+        hit(window.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@", how, how)).firstMatch)
+        sleep(3)
+        shoot("0-account", window)
+        app.terminate()
+        let again = launch(key: "stale"), fresh = again.windows.firstMatch
+        let use = fresh.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@", how, how)).firstMatch
+        XCTAssert(use.waitForExistence(timeout: 20))
+        shoot("0-welcome-passkey", fresh)
+        hit(use)
+        XCTAssert(card(again, "Tokyo Edge").waitForExistence(timeout: 20))
     }
+
+    /// 测试的机器没有指纹，按钮上写的是设备密码。
+    private var how: String { ["zh-Hans": "设备密码", "ja": "デバイスのパスワード", "ko": "기기 암호"][env["SHOT_LANG"] ?? "en"] ?? "device password" }
 }

@@ -23,6 +23,9 @@ final class Argus {
     /// 钥匙被移除或过期，登录页要说一声。
     private(set) var expired = false
 
+    /// 刚用密码登录、这台设备还没有通行密钥：账户的会话留到问完那一句。
+    var offer: Apollo?
+
     var section = Area.servers
     let look = FlowLook()
     var paths: [Area: [Page]] = [:]
@@ -178,6 +181,7 @@ struct ArgusApp: App {
     var body: some Scene {
         WindowGroup {
             Root()
+                .modifier(PasskeyOffer())
                 .environment(argus)
                 .onOpenURL { argus.open($0) }
                 .onChange(of: phase, initial: true) { _, now in
