@@ -61,6 +61,12 @@ jobs:
               xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusUITests
           }
           one ${{ matrix.shape == 'fold' && 'ja' || 'zh-Hans' }} light && one ${{ matrix.shape == 'fold' && 'ko' || 'en' }} dark
+      - name: 闪退记录
+        if: failure()
+        run: |
+          for f in ~/Library/Logs/DiagnosticReports/Argus*.ips; do
+            [ -f "$f" ] && python3 tools/crash.py "$f"
+          done
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: "shots-${{ matrix.shape }}", path: shots, if-no-files-found: ignore }

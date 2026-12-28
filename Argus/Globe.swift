@@ -113,8 +113,6 @@ final class Spin {
     var held = false
     /// 刚碰过的几秒里不自转。
     var rest = Date.distantPast
-    /// 上一帧里各个城市画在哪里，点的时候好认。
-    var spots: [(at: CGPoint, r: Double, land: String)] = []
     private var last: Date?
 
     static func near(_ d: Double) -> Double { d - 360 * (d / 360).rounded() }
@@ -213,15 +211,27 @@ struct Globe: View {
         spin.rest = .now + 4
         if still { strokes += 1 }
     }
-    private func tap(_ at: CGPoint) {
-        let hit = spin.spots.first { hypot($0.at.x - at.x, $0.at.y - at.y) < max(22, $0.r + 6) }?.land
+    private func tap(_ at: CGPoint, _ size: CGSize) {
+        let hit = spots(size).first { hypot($0.at.x - at.x, $0.at.y - at.y) < max(22, $0.r + 6) }?.of.land
         land = hit == land ? nil : hit
     }
 
     // MARK: 画
 
+    private var shown: [Origin] { rows.filter { $0.known && (land == nil || $0.land == land) } }
+    private func radius(_ size: CGSize) -> Double { min(size.width, size.height) * 0.43 * spin.zoom }
+    /// 朝着人的这一面上，各个城市画在哪里、多大；来得多的在前。
+    private func spots(_ size: CGSize) -> [(at: CGPoint, r: Double, of: Origin)] {
+        let r = radius(size), top = Double(max(1, shown.first?.n ?? 1))
+        return shown.compactMap { x in
+            let v = spin.turn(Way(lat: x.lat, lon: x.lon))
+            guard v.z > 0.03 else { return nil }
+            return (.init(x: size.width / 2 + v.x * r, y: size.height / 2 - v.y * r), 2.5 + (Double(x.n) / top).squareRoot() * 6, x)
+        }
+    }
+
     private func paint(_ g: inout GraphicsContext, _ size: CGSize, _ now: Double) {
-        let (cx, cy, r) = (size.width / 2, size.height / 2, min(size.width, size.height) * 0.43 * spin.zoom)
+        let (cx, cy, r) = (size.width / 2, size.height / 2, radius(size))
         func xy(_ v: Way, _ up: Double = 1) -> CGPoint { .init(x: cx + v.x * r * up, y: cy - v.y * r * up) }
         func disk(_ c: CGPoint, _ r: Double) -> Path { Path(ellipseIn: .init(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
         let middle = CGPoint(x: cx, y: cy)
@@ -249,7 +259,7 @@ struct Globe: View {
         for (i, layer) in layers.enumerated() { g.fill(layer, with: .color(i == 0 ? .primary.opacity(0.2) : hue.opacity(shades[i]))) }
 
         // 弧线：太多就只画最多的二十四个地方
-        let shown = rows.filter { $0.known && (land == nil || $0.land == land) }
+        let shown = shown
         let top = Double(max(1, shown.first?.n ?? 1))
         let ends = Dictionary(homes.map { ($0.name, Way(lat: $0.lat, lon: $0.lon)) }, uniquingKeysWith: { a, _ in a })
         for (i, x) in shown.prefix(24).enumerated() {
@@ -287,14 +297,8 @@ struct Globe: View {
             g.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(page.opacity(0.72)))
             g.draw(text, at: at)
         }
-        var spots: [(at: CGPoint, r: Double, land: String)] = []
-        var names: [(String, CGPoint)] = []
-        for x in shown.reversed() {
-            let v = spin.turn(Way(lat: x.lat, lon: x.lon))
-            guard v.z > 0.03 else { continue }
-            let p = xy(v), s = 2.5 + (Double(x.n) / top).squareRoot() * 6
-            spots.insert((p, s, x.land), at: 0)
-            names.insert((x.title, .init(x: p.x, y: p.y + s + 9)), at: 0)
+        let spots = spots(size)
+        for (p, s, _) in spots.reversed() {
             g.fill(disk(p, s + 3), with: .color(hue.opacity(0.22)))
             g.fill(disk(p, s), with: .color(hue))
             g.stroke(disk(p, s), with: .color(page), lineWidth: 1.25)
@@ -310,8 +314,7 @@ struct Globe: View {
             g.stroke(mark, with: .color(page), lineWidth: 1.5)
             write(h.name, .init(x: p.x, y: p.y - 14), .semibold)
         }
-        for (s, at) in names.prefix(land == nil ? 5 : 10) { write(s, at, .medium) }
-        spin.spots = spots
+        for (p, s, x) in spots.prefix(land == nil ? 5 : 10) { write(x.title, .init(x: p.x, y: p.y + s + 9), .medium) }
     }
 }
 
@@ -319,7 +322,7 @@ struct Globe: View {
 private struct Hand: UIViewRepresentable {
     var pan: (CGPoint, Bool) -> Void
     var pinch: (CGFloat) -> Void
-    var tap: (CGPoint) -> Void
+    var tap: (CGPoint, CGSize) -> Void
 
     func makeCoordinator() -> Grip { Grip() }
     func makeUIView(context: Context) -> UIView {
@@ -350,7 +353,7 @@ private struct Hand: UIViewRepresentable {
             hand?.pinch(g.scale)
             g.scale = 1
         }
-        @objc func tapped(_ g: UITapGestureRecognizer) { hand?.tap(g.location(in: g.view)) }
+        @objc func tapped(_ g: UITapGestureRecognizer) { hand?.tap(g.location(in: g.view), g.view?.bounds.size ?? .zero) }
     }
 }
 

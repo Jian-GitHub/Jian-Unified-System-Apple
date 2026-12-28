@@ -60,15 +60,6 @@ final class ArgusUITests: XCTestCase {
         try shoot("7-traffic-orbit")
         app.buttons["apollo"].firstMatch.tap()
         try shoot("7-traffic-orbit-one")
-        app.segmentedControls.firstMatch.buttons.element(boundBy: 2).tap()
-        sleep(3)
-        try shoot("7-traffic-globe")
-        app.swipeUp()
-        try shoot("7-traffic-globe-list")
-        while !app.buttons["pager.next"].firstMatch.isHittable { app.swipeUp() }
-        app.buttons["pager.next"].firstMatch.tap()
-        try shoot("7-traffic-globe-page")
-        while !app.segmentedControls.firstMatch.isHittable { app.swipeDown() }
         app.segmentedControls.firstMatch.buttons.element(boundBy: 0).tap()
         app.swipeUp()
         app.swipeUp()
@@ -83,6 +74,29 @@ final class ArgusUITests: XCTestCase {
 
         go("settings")
         try shoot("c-settings")
+    }
+
+    /// 地球：转、点一国、翻页。
+    @MainActor
+    func testGlobe() throws {
+        let app = launch()
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch.waitForExistence(timeout: 30))
+        go("traffic")
+        XCTAssert(app.segmentedControls.firstMatch.waitForExistence(timeout: 10))
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 2).tap()
+        sleep(3)
+        try shoot("7-traffic-globe")
+        let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.6, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.2, dy: 0.5)))
+        try shoot("7-traffic-globe-turned")
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS '21.4%'")).firstMatch.tap()
+        try shoot("7-traffic-globe-land")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS '21.4%'")).firstMatch.tap()
+        try shoot("7-traffic-globe-list")
+        while !app.buttons["pager.next"].firstMatch.isHittable { app.swipeUp() }
+        app.buttons["pager.next"].firstMatch.tap()
+        try shoot("7-traffic-globe-page")
     }
 
     /// 管理与账户：每张表单打开看一眼，改一处真的存一次。

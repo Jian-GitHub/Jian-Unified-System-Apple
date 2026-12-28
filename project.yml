@@ -10,6 +10,8 @@ settings:
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    # SwiftUI 做动画时会在自己的渲染线程上算画面，Swift 6 的运行时检查见了就让应用闪退（苹果 FB20692404、FB24158327）。编译期的检查照旧。
+    OTHER_SWIFT_FLAGS: -disable-dynamic-actor-isolation
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
