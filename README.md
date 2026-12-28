@@ -3,7 +3,7 @@
 JUS 的原生应用：
 
 - **Argus**（iOS）：看服务器、服务、流量与事件，出事时 iPhone 会响。
-- **Chronos**（iOS 与 macOS）：一整屏的翻页钟，显示 JUS 历或当地时间。双击换明暗，长按换历法。
+- **Chronos**（iOS 与 macOS）：一整屏的翻页钟，显示 JUS 历或当地时间。双击换明暗，长按换历法，Mac 上三击进出全屏。
 
 ## Chronos
 

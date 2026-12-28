@@ -1,4 +1,4 @@
-// 整屏就是一只钟。双击换明暗，长按换历法；iOS 与 macOS 同一份代码。
+// 整屏就是一只钟。双击换明暗，长按换历法，Mac 上三击进出全屏；iOS 与 macOS 同一份代码。
 
 import SwiftUI
 
@@ -77,11 +77,21 @@ struct ClockView: View {
             .background { look.page.ignoresSafeArea() }
         }
         .contentShape(.rect)
-        .onTapGesture(count: 2) { choices.switchLook() }
+        .gesture(taps)
         .onLongPressGesture(minimumDuration: 0.5) { choices.switchEra() }
         .sensoryFeedback(.impact, trigger: choices.era)
         .preferredColorScheme(choices.dark.map { $0 ? .dark : .light })
         .onChange(of: scheme, initial: true) { choices.showingDark = scheme == .dark }
+    }
+
+    /// iPhone 与 iPad 上应用本来就是全屏，不用等第三下。
+    private var taps: some Gesture {
+        let double = TapGesture(count: 2).onEnded { choices.switchLook() }
+        #if os(macOS)
+        return TapGesture(count: 3).onEnded { NSApp.keyWindow?.toggleFullScreen(nil) }.exclusively(before: double)
+        #else
+        return double
+        #endif
     }
 
     private func clock(_ now: Moment, _ look: CardLook, _ tall: Bool) -> some View {
