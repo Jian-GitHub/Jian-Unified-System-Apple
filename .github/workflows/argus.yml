@@ -98,8 +98,8 @@ jobs:
   screens:
     needs: app
     if: github.event_name == 'workflow_dispatch' && inputs.phone
-    runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 40
+    runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26-intel' }}   # 苹果芯片的 macos-26 常常整天排不上
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

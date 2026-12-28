@@ -9,7 +9,9 @@ final class ArgusMacUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let lang = env["SHOT_LANG"] ?? "en"
-        app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments = ["-AppleLanguages", "(\(lang))", "-AppleLocale", lang, "-ApplePersistenceIgnoreState", "YES", "-NSAutoFillHeuristicControllerEnabled", "NO"]
+        // 光标进了密码框，系统会弹出自动填充的小条；测试把它当成拦路的弹窗，去别处找权限询问，一找就是几分钟
+        addUIInterruptionMonitor(withDescription: "自动填充") { _ in true }
         app.launchEnvironment = ["ARGUS_URL": "http://127.0.0.1:21790", "ARGUS_LOOK": env["SHOT_LOOK"] ?? "Light"]
         app.launchEnvironment["ARGUS_KEY"] = key
         app.launch()
@@ -102,7 +104,7 @@ final class ArgusMacUITests: XCTestCase {
             window.typeKey("a", modifierFlags: .command)
             window.typeText("demo@example.com\t")
         }
-        // 光标已经在密码框里，不必去点；点了系统会弹出自动填充，测试机上查一次要卡很久
+        // 光标已经在密码框里，不必去点
         window.typeText("wrong\n")
         shoot("d-token-wrong", window)
         window.typeKey("a", modifierFlags: .command)
