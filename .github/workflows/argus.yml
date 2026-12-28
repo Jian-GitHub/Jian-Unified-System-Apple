@@ -99,7 +99,7 @@ jobs:
     needs: app
     if: github.event_name == 'workflow_dispatch' && inputs.phone
     runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26-intel' }}   # 苹果芯片的 macos-26 常常整天排不上
-    timeout-minutes: 75
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -118,6 +118,9 @@ jobs:
           xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -quiet
           # 编译完再开机，等它真的起来：Intel 上两件事一起做，会互相拖到谁也走不动
           time xcrun simctl bootstatus "$PHONE" -b | tail -5
+          # 头一次开机，系统在后台整理很久（负载几百），这时测试连不上辅助功能；等它静下来，最多 25 分钟
+          sudo mdutil -a -i off >/dev/null || true
+          for _ in $(seq 50); do uptime; [ "$(sysctl -n vm.loadavg | awk '{print int($2)}')" -lt 12 ] && break; sleep 30; done
       - name: 界面测试与截图
         run: |
           mkdir -p shots
