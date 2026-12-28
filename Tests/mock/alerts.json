@@ -1,0 +1,48 @@
+{
+ "rules": [
+  {
+   "id": 1,
+   "metric": "offline",
+   "above": 0,
+   "for_s": 60,
+   "servers": [],
+   "enabled": true
+  },
+  {
+   "id": 2,
+   "metric": "cpu",
+   "above": 90,
+   "for_s": 300,
+   "servers": [],
+   "enabled": true
+  },
+  {
+   "id": 3,
+   "metric": "disk",
+   "above": 85,
+   "for_s": 600,
+   "servers": [
+    1
+   ],
+   "enabled": false
+  }
+ ],
+ "channels": [
+  {
+   "id": 1,
+   "name": "Mail",
+   "kind": "mail",
+   "url": "",
+   "body": "",
+   "enabled": true
+  },
+  {
+   "id": 2,
+   "name": "Ops chat",
+   "kind": "webhook",
+   "url": "https://hooks.example.com/services/demo",
+   "body": "{\"title\":\"{title}\",\"detail\":\"{detail}\",\"time\":\"{time}\"}",
+   "enabled": true
+  }
+ ]
+}

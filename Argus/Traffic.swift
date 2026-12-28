@@ -22,6 +22,7 @@ struct SpanPicker: View {
 extension FlowNode {
     /// Istio 自己的几个特别名字换成人话。
     var title: String {
+        if name != original { return name }
         if kind == "unknown" { return t("traffic.unknown") }
         if kind == "visitors" { return t("traffic.visitors") }
         return switch name {
@@ -31,7 +32,7 @@ extension FlowNode {
         }
     }
     /// 有好坏可说的点：工作负载与 nginx 的站点。
-    var judged: Service.Health? { kind == "workload" || kind == "site" ? health : nil }
+    var judged: Service.Health? { ["workload", "site", "group"].contains(kind) ? health : nil }
     /// 出错多了就只说出错，多少次写在线上。
     var under: String {
         if rpsIn > 0 { return failedIn / rpsIn >= 0.01 ? t("traffic.err", ["v": Say.errors(failedIn / rpsIn)]) : Say.rate(rpsIn) }
@@ -65,41 +66,43 @@ struct TrafficView: View {
     @Environment(Argus.self) private var argus
     @State private var span = FlowSpan.h1
     @State private var label = FlowEdge.Label.rate
-    @State private var ns = ""
     @State private var flow: Flow?
     @State private var failure: String?
 
-    private var edges: [FlowEdge] {
-        guard let flow else { return [] }
-        if ns.isEmpty { return flow.edges }
-        // 至少一端在里面的线都留着，看得见它与外面的往来
-        let home = Set(flow.nodes.filter { $0.ns == ns }.map(\.id))
-        return flow.edges.filter { home.contains($0.from) || home.contains($0.to) }
-    }
+    private var look: FlowLook { argus.look }
 
     var body: some View {
         Group {
             if let flow, !flow.configured {
                 Blank(title: t("traffic.off_title"), text: t("traffic.off_body"), icon: "point.3.connected.trianglepath.dotted")
             } else {
-                SpanPicker(span: $span)
+                VStack(spacing: 10) {
+                    Picker(t("server.view"), selection: Bindable(look).view) {
+                        ForEach(FlowLook.View.allCases, id: \.self) { Text(t("traffic.view.\($0.rawValue)")).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    SpanPicker(span: $span)
+                }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
-                if let flow { content(flow, edges) } else if failure == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 300) }
+                if let flow {
+                    filters(flow)
+                    content(flow, Sift.edges(flow.nodes, flow.edges, look.picked))
+                } else if failure == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 300) }
             }
         }
         .page()
         .toolbar {
-            let spaces = Set((flow?.nodes ?? []).map(\.ns)).subtracting([""]).sorted()
             Menu {
                 Picker(t("traffic.label"), selection: $label) {
                     ForEach(FlowEdge.Label.allCases, id: \.self) { Text(t("traffic.show.\($0.rawValue)")).tag($0) }
                 }
-                Picker(t("traffic.namespace"), selection: $ns) {
-                    Text(t("traffic.all_namespaces")).tag("")
-                    ForEach(spaces, id: \.self) { Text($0).tag($0) }
+                Picker(t("traffic.fold.label"), selection: Bindable(look).fold) {
+                    Text(t("app.fold_auto")).tag(FlowLook.Fold?.none)
+                    ForEach(FlowLook.Fold.allCases, id: \.self) { Text(t("traffic.fold.\($0.rawValue)")).tag(FlowLook.Fold?.some($0)) }
                 }
+                .onChange(of: look.fold) { look.opened = [] }
             } label: {
-                Label(t("traffic.namespace"), systemImage: "line.3.horizontal.decrease")
+                Label(t("traffic.fold.label"), systemImage: "ellipsis")
             }
         }
         .task(id: span) {
@@ -114,15 +117,74 @@ struct TrafficView: View {
         }
     }
 
+    /// 一排条件，每个里面可以勾几样；放不下就横着滑。
+    private func filters(_ flow: Flow) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if look.filtered {
+                    Button { look.picked = [:] } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).padding(9).background(.regularMaterial, in: Circle()) }
+                        .buttonStyle(.plain).accessibilityLabel(t("traffic.clear"))
+                }
+                ForEach(FlowPick.allCases) { k in
+                    let on = look.picked[k] ?? []
+                    // 勾着、此刻却没有流量的，也列出来，否则去不掉
+                    let all = Sift.choices(k, flow) + on.subtracting(Sift.choices(k, flow)).sorted()
+                    if all.count > 1 || !on.isEmpty { chip(k, all, on, flow) }
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.horizontal, -16)
+    }
+
+    private func chip(_ k: FlowPick, _ all: [String], _ on: Set<String>, _ flow: Flow) -> some View {
+        Menu {
+            ForEach(all, id: \.self) { v in
+                Toggle(said(k, v, flow), isOn: .init { on.contains(v) } set: { yes in
+                    if yes { look.picked[k, default: []].insert(v) } else { look.picked[k]?.remove(v) }
+                })
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(on.count == 1 ? said(k, on.first ?? "", flow) : t("traffic.pick.\(k.rawValue)"))
+                if on.count > 1 { Text(on.count, format: .number).fontWeight(.semibold) }
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .font(.subheadline)
+            .foregroundStyle(on.isEmpty ? Color.primary : .accentColor)
+            .padding(.horizontal, 13).padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder(on.isEmpty ? Color.primary.opacity(0.1) : .accentColor.opacity(0.6), lineWidth: 1) }
+        }
+        .menuActionDismissBehavior(.disabled)
+    }
+
+    private func said(_ k: FlowPick, _ v: String, _ flow: Flow) -> String {
+        switch k {
+        case .source, .state: t("traffic.\(k.rawValue).\(v)")
+        case .proto: v.uppercased()
+        case .svc: flow.nodes.first { $0.id == v }?.title ?? v
+        default: v
+        }
+    }
+
     @ViewBuilder
     private func content(_ flow: Flow, _ edges: [FlowEdge]) -> some View {
         if edges.isEmpty {
-            Text(t("traffic.none")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120).card()
+            Text(t(look.filtered ? "traffic.none_match" : "traffic.none")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120).card()
         } else {
             // 来客不画：每个站点上已经写着来了多少，画出来只是把整张图挤小；列表里仍有
             let drawn = edges.filter { $0.from != "visitors" }
             let ends = Set(drawn.flatMap { [$0.from, $0.to] })
-            FlowGraph(nodes: flow.nodes.filter { ends.contains($0.id) }, edges: drawn, label: label, span: span)
+            let shown = flow.nodes.filter { ends.contains($0.id) }
+            if look.view == .orbit {
+                Galaxy(nodes: shown, edges: drawn, span: span)
+            } else {
+                // 几个点还看得清，再多就先收成组；人自己选过就听人的
+                let by = look.fold ?? (shown.count > 8 ? .ns : FlowLook.Fold.none)
+                let folded = Sift.fold(shown, drawn, by, look.opened)
+                FlowGraph(nodes: folded.nodes, edges: folded.edges, label: label, span: span)
+            }
             Block(title: t("traffic.lines")) {
                 Text(t("traffic.sum", ["n": String(edges.count), "v": Say.rate(edges.reduce(0) { $0 + $1.rps })])).font(.caption).foregroundStyle(.secondary)
             } content: {
@@ -130,7 +192,7 @@ struct TrafficView: View {
             }
         }
         let busy = Set(flow.edges.flatMap { [$0.from, $0.to] })
-        let quiet = flow.nodes.filter { !busy.contains($0.id) && (ns.isEmpty || $0.ns == ns) }.sorted { ($0.health == .up ? 1 : 0, $0.id) < ($1.health == .up ? 1 : 0, $1.id) }
+        let quiet = flow.nodes.filter { !busy.contains($0.id) && Sift.matches($0, look.picked) }.sorted { ($0.health == .up ? 1 : 0, $0.id) < ($1.health == .up ? 1 : 0, $1.id) }
         if !quiet.isEmpty {
             Block(t("traffic.quiet")) {
                 Rows(items: quiet) { n in
@@ -138,7 +200,7 @@ struct TrafficView: View {
                         HStack(spacing: 10) {
                             Dot(color: n.health.color)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(n.name).font(.subheadline.weight(.medium))
+                                Text(n.title).font(.subheadline.weight(.medium))
                                 Text(([n.ns] + (n.ready.map { [$0] } ?? [])).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -212,6 +274,8 @@ struct FlowView: View {
     @State private var node: NodeDetail?
     @State private var edge: EdgeDetail?
     @State private var failure: String?
+    @State private var naming = false
+    @State private var turn = 0
 
     private var curve: FlowCurve? { node?.curve ?? edge?.curve }
     private var title: String {
@@ -257,8 +321,20 @@ struct FlowView: View {
                 }
                 .padding(.horizontal, 4)
             }
+            if let n = node?.node {
+                Menu {
+                    Button(t("alias.title"), systemImage: "pencil") { naming = true }
+                    Button(t("traffic.orbit.open"), systemImage: "circle.hexagongrid") { argus.show(n.id, as: .orbit) }
+                    Button(t("traffic.only"), systemImage: "line.3.horizontal.decrease") { argus.show(n.id, as: .flow) }
+                } label: {
+                    Label(t("form.edit"), systemImage: "ellipsis")
+                }
+            }
         }
-        .task(id: span) {
+        .sheet(isPresented: $naming) {
+            if let n = node?.node { AliasForm(thing: n.id, original: n.original, alias: n.name == n.original ? "" : n.name) { turn += 1 } }
+        }
+        .task(id: "\(span.rawValue)\(turn)") {
             while !Task.isCancelled {
                 do {
                     switch of {

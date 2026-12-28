@@ -20,6 +20,7 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(try !reply("incidents", as: Ledger.self).open.isEmpty)
     #expect(try reply("node", as: NodeDetail.self).usage != nil)
     #expect(try !reply("session", as: Person.self).full.isEmpty)
+    #expect(try !reply("session", as: Person.self).installUrl!.isEmpty)
 }
 
 @Test func numbersReadLikeTheWebPanel() {
@@ -77,4 +78,32 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(argus.section == .incidents && argus.paths[.incidents] == [])
     argus.open(try #require(URL(string: "https://servers/1")))
     #expect(argus.section == .incidents)
+}
+
+@Test func draftsSpeakTheBackendsNames() throws {
+    let rule = try String(decoding: Api.encoder.encode(Rule()), as: UTF8.self)
+    #expect(rule.contains("\"for_s\":300"))
+    // 没有到期日要写成 null，后端才知道是清掉
+    #expect(try String(decoding: Api.encoder.encode(ServerDraft(name: "a")), as: UTF8.self).contains("\"expires_on\":null"))
+}
+
+@Test func foldingKeepsTheTraffic() throws {
+    let flow: Flow = try reply("traffic")
+    let (nodes, edges) = Sift.fold(flow.nodes, flow.edges, .ns, [])
+    #expect(nodes.count < flow.nodes.count && nodes.contains { ($0.members ?? 0) > 1 })
+    #expect(Set(edges.map(\.id)).count == edges.count)
+    let ids = Set(nodes.map(\.id))
+    #expect(edges.allSatisfy { ids.contains($0.from) && ids.contains($0.to) })
+    // 全展开就是原图
+    #expect(Sift.fold(flow.nodes, flow.edges, .ns, Set(flow.nodes.map(\.ns))).edges.count == flow.edges.count)
+    let shop = Sift.edges(flow.nodes, flow.edges, [.ns: ["shop"]])
+    #expect(!shop.isEmpty && shop.count < flow.edges.count)
+}
+
+@Test func starsStayInTheSky() throws {
+    let flow: Flow = try reply("traffic")
+    let size = CGSize(width: 70, height: 40), room = CGSize(width: 340, height: 480)
+    let o = Orbits(flow.nodes.map { ($0.id, size) }, flow.edges.map { ($0.from, $0.to) }, in: room)
+    #expect(o.spots.count == flow.nodes.count)
+    #expect(o.spots.values.allSatisfy { CGRect(origin: .zero, size: room).contains($0) })
 }

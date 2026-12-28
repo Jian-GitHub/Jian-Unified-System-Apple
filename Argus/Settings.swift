@@ -1,4 +1,4 @@
-// 设置：出事时怎么让手机响、我是谁、退出。
+// 设置：出事时怎么让手机响、去管理什么、我是谁、退出。
 // 自己的应用要付费的开发者账号才收得到苹果的推送，所以响铃借用 App Store 里的 Bark；点开通知由 argus:// 回到这里。
 
 import SwiftUI
@@ -22,28 +22,18 @@ struct SettingsView: View {
                     Text(message.text).font(.footnote).foregroundStyle(message.bad ? Color.down : .secondary)
                 }
             }
-            Block(t("settings.account")) {
+            Block(t("app.manage")) {
                 VStack(spacing: 0) {
-                    HStack {
-                        Text(argus.person?.full ?? "").font(.subheadline.weight(.medium))
-                        Spacer()
-                        Button(t("settings.sign_out"), role: .destructive) { leaving = true }.font(.subheadline)
+                    ForEach(Managed.allCases, id: \.self) { m in
+                        if m != .servers { Divider().padding(.leading, 46) }
+                        go(.manage(m), m.title, m.icon).accessibilityIdentifier(m.rawValue)
                     }
                 }
-                .card(14)
-                Link(destination: Api.site.appending(path: "settings")) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(t("app.manage")).font(.subheadline.weight(.medium))
-                            Text(t("app.manage_sub")).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .card(14)
-                }
-                .buttonStyle(.plain)
+                .card(0)
+            }
+            Block(t("settings.account")) {
+                go(.account, argus.person?.full ?? "", "person.crop.circle").accessibilityIdentifier("account").card(0)
+                Button(role: .destructive) { leaving = true } label: { Text(t("settings.sign_out")).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity) }.card(14)
             }
         }
         .page()
@@ -51,6 +41,20 @@ struct SettingsView: View {
         .confirmationDialog(t("app.sign_out_sure"), isPresented: $leaving, titleVisibility: .visible) {
             Button(t("settings.sign_out"), role: .destructive) { act { try await argus.leave() } }
         }
+    }
+
+    private func go(_ page: Page, _ title: String, _ icon: String) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).frame(width: 20).foregroundStyle(.secondary)
+                Text(title).font(.subheadline.weight(.medium))
+                Spacer()
+                Chevron()
+            }
+            .padding(14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

@@ -5,7 +5,7 @@ JUS 的 iOS 应用。目前只有一个：**Argus**，看服务器、服务、�
 - 后端：[Jian-Unified-System-Rust](https://github.com/Jian-GitHub/Jian-Unified-System-Rust) 的 `argus`
 - 网页面板：[Jian-Unified-System-Vue](https://github.com/Jian-GitHub/Jian-Unified-System-Vue) 的 `argus`
 
-应用只看不改：加服务器、改规则都在网页面板里做。
+看与改都在应用里做：加服务器、改规则、改账户资料都是原生界面，不跳网页。
 
 ## 怎么响
 
@@ -14,7 +14,10 @@ JUS 的 iOS 应用。目前只有一个：**Argus**，看服务器、服务、�
 
 ## 登录
 
-系统的登录窗口走 Apollo（PKCE），换回一把只读、90 天不用就失效的钥匙，存在钥匙串里。在网页面板的设置里可以随时移除某台手机。
+在应用里填 Apollo 的邮箱与密码；密码只发给 Apollo，换回一次性的码（PKCE），再向 Argus 换两把钥匙：一把只能看，90 天不用就失效；
+另一把能改，取用它要过面容或手机密码。通行密钥、Google、GitHub 走系统的登录窗口。在网页面板的设置里可以随时移除某台手机。
+
+改姓名、生日、密码与令牌之前再核对一次密码，换来的会话只在内存里，离开账户页就没了。
 
 ## 改代码
 
@@ -35,7 +38,10 @@ open JUS.xcodeproj
 | `Api.swift` | 数据形状、请求、登录、钥匙串 |
 | `Parts.swift` | 数字与时间的写法、颜色、卡片、曲线 |
 | `Servers` `Services` `Incidents` `Settings` | 各自的列表与详情 |
-| `Traffic.swift` `FlowGraph.swift` | 流量页与图的布局 |
+| `Traffic.swift` `FlowFilter.swift` | 流量页；筛选与归并 |
+| `FlowGraph.swift` `Galaxy.swift` | 流向图与星系图的布局 |
+| `Account.swift` | 登录页与账户页 |
+| `Manage.swift` `Forms.swift` | 表单的外壳与服务器；服务、规则、渠道 |
 
 ## 装到手机上
 

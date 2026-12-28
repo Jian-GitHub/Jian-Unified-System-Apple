@@ -91,6 +91,10 @@ enum Say {
         guard p.count == 3 else { return nil }
         return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
     }
+    static func iso(_ d: Date) -> String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
     static func full(_ d: Date) -> String { d.formatted(.dateTime.year().month().day().locale(locale)) }
     static func daysUntil(_ d: Date) -> Int {
         Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: d).day ?? 0

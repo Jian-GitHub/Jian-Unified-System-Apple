@@ -56,6 +56,11 @@ final class ArgusUITests: XCTestCase {
 
         go("traffic")
         try shoot("7-traffic")
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 1).tap()
+        try shoot("7-traffic-orbit")
+        app.buttons["apollo"].firstMatch.tap()
+        try shoot("7-traffic-orbit-one")
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 0).tap()
         app.swipeUp()
         app.swipeUp()
         try shoot("8-traffic-lines")
@@ -71,11 +76,68 @@ final class ArgusUITests: XCTestCase {
         try shoot("c-settings")
     }
 
+    /// 管理与账户：每张表单打开看一眼，改一处真的存一次。
     @MainActor
-    func testSignedOut() throws {
+    func testManaging() throws {
+        let app = launch()
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch.waitForExistence(timeout: 30))
+        func open(_ what: String) {
+            go("settings")
+            let row = app.buttons[what].firstMatch
+            XCTAssert(row.waitForExistence(timeout: 10))
+            while !row.isHittable { app.swipeUp() }
+            row.tap()
+        }
+        func shut() {
+            app.navigationBars.buttons.firstMatch.tap()
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        open("servers")
+        try shoot("d-servers")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch.tap()
+        try shoot("d-servers-edit")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["add"].tap()
+        try shoot("d-servers-add")
+        app.segmentedControls.firstMatch.buttons.element(boundBy: 1).tap()
+        try shoot("d-servers-add-ssh")
+        shut()
+        for what in ["services", "rules", "channels"] {
+            open(what)
+            app.scrollViews.buttons.firstMatch.tap()
+            try shoot("e-\(what)-edit")
+            shut()
+        }
+        open("account")
+        fill(app)
+        app.scrollViews.buttons.firstMatch.tap()
+        XCTAssert(app.staticTexts["demo@example.com"].waitForExistence(timeout: 10))
+        try shoot("f-account")
+        app.scrollViews.buttons.firstMatch.tap()
+        try shoot("f-account-name")
+    }
+
+    @MainActor
+    private func fill(_ app: XCUIApplication, _ password: String = "Correct-Horse-9") {
+        let email = app.textFields.firstMatch
+        XCTAssert(email.waitForExistence(timeout: 20))
+        email.tap()
+        if (email.value as? String)?.contains("@") != true { email.typeText("demo@example.com") }
+        let secret = app.secureTextFields.firstMatch
+        secret.tap()
+        secret.typeText(password)
+    }
+
+    /// 登录就在应用里：填错说错，填对进去。
+    @MainActor
+    func testSigningIn() throws {
         let app = launch(key: "stale")
-        XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
-        XCTAssertEqual(app.buttons.count, 1)
+        XCTAssert(app.secureTextFields.firstMatch.waitForExistence(timeout: 20))
         try shoot("0-welcome")
+        fill(app, "wrong\n")
+        sleep(1)
+        try shoot("0-welcome-wrong")
+        fill(app, "\u{8}\u{8}\u{8}\u{8}\u{8}Correct-Horse-9\n")
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch.waitForExistence(timeout: 20))
     }
 }

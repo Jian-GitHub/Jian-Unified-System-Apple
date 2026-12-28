@@ -9,6 +9,7 @@ struct ServersView: View {
     @Environment(Argus.self) private var argus
     @State private var only = Only.all
     @AppStorage("servers.order") private var order = Order.default
+    @State private var adding = false
 
     private var shown: [Server] {
         let list = argus.servers.filter { only == .all || $0.online == (only == .online) }
@@ -34,7 +35,7 @@ struct ServersView: View {
             if argus.snap == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 300)
             } else if argus.servers.isEmpty {
-                Blank(title: t("overview.empty_title"), text: t("app.empty_body"), icon: "server.rack")
+                Blank(title: t("overview.empty_title"), text: t("app.empty_servers"), icon: "server.rack")
             } else {
                 tiles
                 if shown.isEmpty {
@@ -57,7 +58,9 @@ struct ServersView: View {
             } label: {
                 Label(t("overview.sort"), systemImage: "arrow.up.arrow.down")
             }
+            Button(t("settings.add_server"), systemImage: "plus") { adding = true }
         }
+        .sheet(isPresented: $adding) { AddServer() }
     }
 
     private var tiles: some View {
@@ -190,6 +193,7 @@ struct ServerView: View {
     /// 实时曲线断过几次；每断一次，重新取一遍补上。
     @State private var missed = 0
     @State private var filling = false
+    @State private var task: ServerTask?
 
     private var server: Server? { argus.servers.first { $0.id == id } }
 
@@ -217,8 +221,10 @@ struct ServerView: View {
                     Text(t(s.online ? "server.online" : "server.offline")).font(.subheadline)
                 }
                 .padding(.horizontal, 4)
+                Menu { ServerMenu(server: s) { task = $0 } } label: { Label(t("form.edit"), systemImage: "ellipsis") }
             }
         }
+        .sheet(item: $task) { $0.form }
         // 离线的机器没有“实时”可看，先给它最近一天
         .onAppear { if server?.online == false { reach = .day } }
         .task(id: [reach.rawValue, String(missed)]) { await load() }
@@ -288,6 +294,7 @@ struct ServerView: View {
         let h = s.host
         var out: [(String, String)] = []
         func add(_ k: String, _ v: String?) { if let v, !v.isEmpty { out.append((t("server.fact.\(k)"), v)) } }
+        if s.name != s.original { add("original", s.original) }
         if s.online, let b = h?.boot { add("up_for", Say.span(argus.now - b, long: true)) }
         if !s.online, s.lastSeen > 0 { add("seen", Say.moment(s.lastSeen)) }
         add("os", h?.os)

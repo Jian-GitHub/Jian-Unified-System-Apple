@@ -7,6 +7,7 @@ struct ServicesView: View {
     @Environment(Argus.self) private var argus
     @State private var only = Only.all
     @State private var days: Uptime = [:]
+    @State private var adding = false
 
     private var shown: [Service] {
         argus.services.filter { only == .all || $0.troubled == (only == .trouble) }.sorted { $0.troubled && !$1.troubled }
@@ -17,7 +18,7 @@ struct ServicesView: View {
             if argus.snap == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 300)
             } else if argus.services.isEmpty {
-                Blank(title: t("service.empty_title"), text: t("app.empty_body"), icon: "checkmark.circle")
+                Blank(title: t("service.empty_title"), text: t("settings.services_empty"), icon: "checkmark.circle")
             } else {
                 let bad = argus.services.count { $0.troubled }
                 HStack(spacing: 10) {
@@ -39,6 +40,8 @@ struct ServicesView: View {
             }
         }
         .page()
+        .toolbar { Button(t("settings.add_service"), systemImage: "plus") { adding = true } }
+        .sheet(isPresented: $adding) { ServiceForm(service: nil) }
         .task { await poll(300) { days = try await argus.uptime() } }
     }
 }
@@ -122,6 +125,7 @@ struct ServiceView: View {
     @State private var days: [[Double]] = []
     @State private var reach = Reach.day
     @State private var picked: Int?
+    @State private var editing = false
 
     private var service: Service? { argus.services.first { $0.id == id } }
 
@@ -155,8 +159,10 @@ struct ServiceView: View {
                     Text(s.word).font(.subheadline)
                 }
                 .padding(.horizontal, 4)
+                Button(t("form.edit")) { editing = true }
             }
         }
+        .sheet(isPresented: $editing) { ServiceForm(service: service) }
         .task { await poll(300) { days = try await argus.uptime()[String(id)] ?? [] } }
     }
 
@@ -219,9 +225,10 @@ struct ServiceView: View {
     private func facts(_ s: Service) -> [(String, String)] {
         var out = [
             (t("service.fact.kind"), t("service.kind.\(s.kind)")),
-            (t("service.fact.every"), Say.span(s.everyS, long: true)),
+            (t("service.fact.every"), Say.span(Double(s.everyS), long: true)),
             (t("service.fact.target"), s.target),
         ]
+        if s.name != s.original { out.insert((t("service.fact.original"), s.original), at: 0) }
         if !s.expect.isEmpty { out.append((t("service.fact.expect"), s.expect)) }
         if let c = s.certDays { out.append((t("service.fact.cert"), c < 0 ? t("service.cert_expired") : t("service.days_left", count: c))) }
         return out

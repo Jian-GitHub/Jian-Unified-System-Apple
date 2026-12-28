@@ -184,6 +184,7 @@ struct FlowGraph: View {
     var label: FlowEdge.Label
     var span: FlowSpan
 
+    @Environment(Argus.self) private var argus
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var placed: Placed?
     @State private var room: CGFloat = 0
@@ -195,6 +196,7 @@ struct FlowGraph: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            opened
             ScrollViewReader { reader in
                 ScrollView([.horizontal, .vertical], showsIndicators: false) {
                     if let placed {
@@ -236,6 +238,38 @@ struct FlowGraph: View {
         }
     }
 
+    /// 展开着的组，点一下收回去。
+    @ViewBuilder
+    private var opened: some View {
+        let open = argus.look.opened.sorted()
+        if !open.isEmpty {
+            FlowLayout(spacing: 8) {
+                ForEach(open, id: \.self) { name in
+                    Button { argus.look.opened.remove(name) } label: {
+                        Label(name, systemImage: "minus").font(.caption.weight(.medium)).padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                    .accessibilityLabel(t("traffic.fold.close", ["name": name]))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            Divider()
+        }
+    }
+
+    /// 归并的组点开看里面；别的进详情。
+    @ViewBuilder
+    private func door(_ ids: [String], _ page: Page, @ViewBuilder _ label: () -> some View) -> some View {
+        let groups = ids.filter { $0.hasPrefix(Sift.group) }.map { String($0.dropFirst(Sift.group.count)) }
+        if groups.isEmpty {
+            NavigationLink(value: page, label: label)
+        } else {
+            Button { argus.look.opened.formUnion(groups) } label: { label() }
+        }
+    }
+
     /// 界面测试要等画面静下来才肯动手，点就停在原处。
     private static var posing: Bool {
         #if DEBUG
@@ -264,7 +298,7 @@ struct FlowGraph: View {
             .accessibilityHidden(true)
             ForEach(edges) { e in
                 if let at = p.labels[e.id] {
-                    NavigationLink(value: Page.edge(e.from, e.to, span)) {
+                    door([e.from, e.to], .edge(e.from, e.to, span)) {
                         Text(e.text(label)).font(.system(size: 11, weight: e.health == .down ? .semibold : .regular)).monospacedDigit()
                             .foregroundStyle(e.health == .down ? Color.down : .primary)
                             .padding(.horizontal, 5).padding(.vertical, 2)
@@ -279,7 +313,7 @@ struct FlowGraph: View {
             }
             ForEach(nodes) { n in
                 if let at = p.nodes[n.id] {
-                    NavigationLink(value: Page.node(n.id, span)) { box(n) }.buttonStyle(.plain).position(at)
+                    door([n.id], .node(n.id, span)) { box(n) }.buttonStyle(.plain).position(at)
                 }
             }
         }
@@ -288,18 +322,20 @@ struct FlowGraph: View {
     private func name(_ id: String) -> String { nodes.first { $0.id == id }?.title ?? id }
 
     private func box(_ n: FlowNode) -> some View {
-        let solid = n.kind == "workload" || n.kind == "site"
+        let solid = ["workload", "site", "group"].contains(n.kind)
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         return VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
                 Dot(color: n.judged?.color ?? .secondary.opacity(0.5))
                 Text(n.title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
             }
-            Text([n.ns, n.under].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+            Text([n.members.map { t("traffic.fold.members", ["n": String($0), "v": ""]).replacing(#/[ ·]+$/#, with: "") } ?? n.ns, n.under].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
         }
         .padding(.horizontal, 10)
         .frame(width: Placed.node.width, height: Placed.node.height, alignment: .leading)
         .background(Color(0xFFFFFF, 0x1B1D26), in: shape)
+        // 组是叠着的一摞
+        .background { if n.members != nil { shape.fill(Color(0xDCE6F7, 0x2C3650)).offset(x: 4, y: 4) } }
         .overlay { shape.strokeBorder(Color.primary.opacity(0.16), style: .init(lineWidth: 1, dash: solid ? [] : [4, 3])) }
         .contentShape(shape)
     }

@@ -3,6 +3,7 @@
 
 import AuthenticationServices
 import CryptoKit
+import LocalAuthentication
 import SwiftUI
 
 // MARK: - 数据形状
@@ -16,7 +17,9 @@ struct Snapshot: Decodable {
 
 struct Server: Decodable, Identifiable {
     var id: Int
-    var name: String
+    /// 有别名就是别名，原来的名字在 original。
+    var name, original: String
+    var sort: Int
     var region: String
     var plan: String
     var expiresOn: String?
@@ -53,10 +56,11 @@ struct Service: Decodable, Identifiable {
         var id: Int { from }
     }
     var id: Int
-    var name, kind, target, expect: String
-    var everyS: Double
+    var name, original, kind, target, expect: String
+    var everyS, timeoutS, tolerance, sort: Int
     var servers: [Int]
-    var paused: Bool
+    /// panel：面板自己也去探。
+    var panel, notify, paused: Bool
     var health: Health
     var latencyMs: Double?
     var certDays: Int?
@@ -123,7 +127,11 @@ struct FlowNode: Decodable, Identifiable, Hashable {
     var kind: String
     var ns: String
     var server: Int?
-    var name: String
+    var name, original: String
+    /// 跑在哪几台机器上。
+    var on: [String]
+    /// 归并出来的组里有几个，后端不给。
+    var members: Int?
     var rpsIn, failedIn, rpsOut, bytesIn, bytesOut: Double
     var replicas: [Int]?
     var meshed: Bool?
@@ -185,6 +193,10 @@ struct Person: Codable {
     struct Name: Codable { var given, middle, family: String }
     var displayName: String
     var name: Name
+    /// 安装脚本的网址，登录时的回答里没有。
+    var installUrl: String?
+    /// 接着指标库，能探 PromQL。
+    var metrics: Bool?
 
     /// 顺序与空格由系统按名字的文字决定：汉字姓在前、不加空格。
     var full: String {
@@ -210,6 +222,10 @@ enum ApiError: Error {
     case signedOut
     case refused(Int)
     case unreachable
+    /// 没有改动的钥匙：这台手机是在它出现之前登录的。
+    case locked
+    /// 人自己取消了面容识别。
+    case canceled
 }
 
 struct Api {
@@ -221,6 +237,13 @@ struct Api {
         #endif
         return URL(string: "https://argus.jianunifiedsystem.com")!
     }()
+    /// Apollo：账户在它那里。
+    static let account: URL = {
+        #if DEBUG
+        if let s = ProcessInfo.processInfo.environment["ARGUS_URL"], let u = URL(string: s) { return u }
+        #endif
+        return URL(string: "https://account.jianunifiedsystem.com")!
+    }()
 
     static let decoder: JSONDecoder = {
         let d = JSONDecoder()
@@ -231,8 +254,8 @@ struct Api {
     private struct Envelope<T: Decodable>: Decodable { var data: T }
     struct Nothing: Decodable {}
 
-    static func request(_ path: String, _ query: [String: String] = [:], key: String? = nil) -> URLRequest {
-        var url = site.appending(path: "api/v1/\(path)")
+    static func request(_ path: String, _ query: [String: String] = [:], key: String? = nil, at base: URL = site) -> URLRequest {
+        var url = base.appending(path: "api/v1/\(path)")
         if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.key, value: $0.value) }) }
         var r = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         if let key { r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
@@ -256,16 +279,33 @@ struct Api {
         }
     }
 
-    func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
-        try await Self.run(Self.request(path, query, key: key))
+    func get<T: Decodable>(_ path: String, _ query: [String: String] = [:], edit: String? = nil) async throws -> T {
+        var r = Self.request(path, query, key: key)
+        if let edit { r.setValue(edit, forHTTPHeaderField: "X-Argus-Edit") }
+        return try await Self.run(r)
     }
 
-    @discardableResult
-    func send<T: Decodable>(_ method: String, _ path: String, _ body: [String: String] = [:], as: T.Type = Nothing.self) async throws -> T {
-        var r = Self.request(path, key: key)
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        return e
+    }()
+
+    static func with(_ r: URLRequest, _ method: String, _ body: some Encodable) throws -> URLRequest {
+        var r = r
         r.httpMethod = method
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try JSONEncoder().encode(body)
+        r.httpBody = try encoder.encode(body)
+        return r
+    }
+
+    /// `edit`：改服务器、服务、规则、渠道时要带的第二把钥匙。
+    @discardableResult
+    func send<T: Decodable>(_ method: String, _ path: String, _ body: some Encodable = [String: String](), edit: String? = nil, as: T.Type = Nothing.self) async throws -> T {
+        var r = try Self.with(Self.request(path, key: key), method, body)
+        if let edit { r.setValue(edit, forHTTPHeaderField: "X-Argus-Edit") }
+        // 远程安装要连过去、下载、装好，慢的时候一两分钟
+        if path.hasPrefix("ssh/") { r.timeoutInterval = 180 }
         return try await Self.run(r)
     }
 
@@ -281,27 +321,47 @@ struct Api {
 
 // MARK: - 登录
 
-/// 在系统的登录窗口里走完 Apollo，拿一次性的码与自己藏着的 verifier 换一把 90 天的钥匙。
-/// 码从 argus:// 回来，别的应用即使截到，没有 verifier 也换不了。
+/// 拿一次性的码与自己藏着的 verifier 换一把 90 天的钥匙。码从哪来有两条路：在应用里填邮箱与密码，
+/// 或在系统的登录窗口里用通行密钥、Google、GitHub。窗口那条路的码从 argus:// 回来，别的应用即使截到，没有 verifier 也换不了。
 enum SignIn {
     struct Granted: Decodable {
         var token: String
+        /// 改动的钥匙。
+        var edit: String?
         var person: Person
     }
 
-    static func go(_ web: WebAuthenticationSession) async throws -> Granted {
+    /// 一对：自己留着的，与交出去的。
+    private static func secret() -> (verifier: String, challenge: String) {
         let verifier = SymmetricKey(size: .bits256).withUnsafeBytes { $0.map { String(format: "%02x", $0) }.joined() }
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
             .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        return (verifier, challenge)
+    }
+
+    /// 密码只发给 Apollo，Argus 见不到它。密码不对是 signedOut。
+    static func go(email: String, password: String) async throws -> Granted {
+        struct Code: Decodable { var code: String }
+        let (verifier, challenge) = secret()
+        let ask = try Api.with(Api.request("sso/password", at: Api.account), "POST", [
+            "email": email, "password": password, "client_id": "argus", "code_challenge": challenge,
+            "redirect_uri": "https://argus.jianunifiedsystem.com/api/v1/auth/callback",
+        ])
+        let got: Code = try await Api.run(ask)
+        return try await claim("phone/sign-in", got.code, verifier)
+    }
+
+    static func go(_ web: WebAuthenticationSession) async throws -> Granted {
+        let (verifier, challenge) = secret()
         let start = Api.request("auth/start", ["app": challenge]).url!
         let back = try await web.authenticate(using: start, callbackURLScheme: "argus")
         let items = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems
         guard let code = items?.first(where: { $0.name == "code" })?.value else { throw ApiError.refused(403) }
-        var r = Api.request("phone/claim")
-        r.httpMethod = "POST"
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try JSONEncoder().encode(["code": code, "verifier": verifier, "name": UIDevice.current.name, "model": model])
-        return try await Api.run(r)
+        return try await claim("phone/claim", code, verifier)
+    }
+
+    private static func claim(_ path: String, _ code: String, _ verifier: String) async throws -> Granted {
+        try await Api.run(Api.with(Api.request(path), "POST", ["code": code, "verifier": verifier, "name": UIDevice.current.name, "model": model]))
     }
 
     /// 例如 iPhone18,1。
@@ -332,6 +392,41 @@ enum Keychain {
                 kSecValueData: Data(newValue.utf8), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
             ]) { a, _ in a }
             SecItemAdd(item as CFDictionary, nil)
+        }
+    }
+
+    // MARK: 改动的钥匙
+
+    /// 取它要过面容或密码；没设密码的手机没有可过的，就只锁在这台设备上。
+    static func keep(edit: String?) {
+        SecItemDelete(guarded as CFDictionary)
+        guard let edit else { return }
+        let item = guarded.merging([kSecValueData: Data(edit.utf8)]) { a, _ in a }
+        if let gate = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil),
+           SecItemAdd(item.merging([kSecAttrAccessControl: gate]) { a, _ in a } as CFDictionary, nil) == errSecSuccess { return }
+        SecItemAdd(item.merging([kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]) { a, _ in a } as CFDictionary, nil)
+    }
+
+    private static let guarded: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword, kSecAttrService: "argus", kSecAttrAccount: "edit",
+    ]
+
+    /// 系统会弹出面容识别并等人，所以不在主线程上做。
+    @concurrent
+    nonisolated static func edit(why: String) async throws -> String {
+        let face = LAContext()
+        face.localizedReason = why
+        let ask: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword, kSecAttrService: "argus", kSecAttrAccount: "edit",
+            kSecReturnData: true, kSecUseAuthenticationContext: face,
+        ]
+        var out: CFTypeRef?
+        switch SecItemCopyMatching(ask as CFDictionary, &out) {
+        case errSecSuccess:
+            guard let d = out as? Data, let s = String(data: d, encoding: .utf8) else { throw ApiError.locked }
+            return s
+        case errSecItemNotFound: throw ApiError.locked
+        default: throw ApiError.canceled
         }
     }
 }

@@ -8,6 +8,12 @@ HERE = pathlib.Path(__file__).resolve().parent.parent / "Tests" / "mock"
 FILES = {p.stem: json.loads(p.read_text()) for p in HERE.glob("*.json")}
 TAKEN = FILES["snapshot"]["now"]
 BELL = {"on": False}
+ALIAS = {}
+PASSWORD, EDIT = "Correct-Horse-9", "demo-edit"
+ACCOUNT = {"id": "1", "given_name": "明", "middle_name": "", "family_name": "林", "avatar": "", "birthday_year": 1990, "birthday_month": 5, "birthday_day": 4,
+           "notification_email": "", "locate": "NZ", "language": "zh", "create_time": "2026-01-01T00:00:00Z", "last_login_time": ""}
+TOKENS = [{"id": "11", "value": "", "name": "Argus · tokyo", "date": {"year": 2026, "month": 12, "day": 27}},
+          {"id": "12", "value": "", "name": "9F3A1", "date": {"year": 2026, "month": 12, "day": 20}}]
 
 
 def fresh(x):
@@ -21,6 +27,19 @@ def fresh(x):
     return x
 
 
+def named(x):
+    """有别名的，名字换成别名；原名留在 original。"""
+    if isinstance(x, list):
+        return [named(v) for v in x]
+    if not isinstance(x, dict):
+        return x
+    x = {k: named(v) for k, v in x.items()}
+    if "original" in x:
+        kind = "" if isinstance(x["id"], str) else "server:" if "region" in x else "service:"
+        x["name"] = ALIAS.get(f"{kind}{x['id']}") or x["original"]
+    return x
+
+
 class Mock(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -28,7 +47,7 @@ class Mock(BaseHTTPRequestHandler):
         pass
 
     def say(self, data, status=200):
-        body = json.dumps({"code": status, "data": data}).encode()
+        body = json.dumps({"code": status, "data": named(data)}).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -41,7 +60,7 @@ class Mock(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         while True:
-            self.wfile.write(f"data: {json.dumps(fresh(FILES['snapshot']))}\n\n".encode())
+            self.wfile.write(f"data: {json.dumps(named(fresh(FILES['snapshot'])))}\n\n".encode())
             self.wfile.flush()
             time.sleep(2)
 
@@ -58,7 +77,7 @@ class Mock(BaseHTTPRequestHandler):
                     self.live()
                 except OSError:
                     self.close_connection = True
-            case ["session" | "snapshot" | "incidents" | "traffic" as name]:
+            case ["session" | "snapshot" | "incidents" | "traffic" | "alerts" as name]:
                 self.say(fresh(FILES[name]))
             case ["phones"]:
                 self.say({"phones": [{"id": 1, "name": "iPhone", "model": "iPhone18,1", "created_at": 0, "seen_at": 0, "bell": BELL["on"], "here": True}]})
@@ -80,9 +99,84 @@ class Mock(BaseHTTPRequestHandler):
             case _:
                 self.say(None, 404)
 
+    def account(self, path, body):
+        """Apollo 那一边：登录换码、账户资料。"""
+        if path in ("sso/password", "account/app/login"):
+            if body.get("password") == "slow-down":
+                return self.say(None, 429)
+            if body.get("password") != PASSWORD:
+                return self.say(None, 401)
+            return self.say({"code": "demo-code", "token": "demo-account"})
+        if self.headers.get("Authorization") != "Bearer demo-account":
+            return self.say(None, 401)
+        match path.rsplit("/", 1)[-1]:
+            case "GetUserInfo":
+                return self.say(ACCOUNT)
+            case "GetUserSecurityInfo":
+                return self.say({"contacts": [{"id": "1", "value": "demo@example.com", "type": 1, "phoneRegion": "", "primary": True}],
+                                 "passwordUpdatedDate": {"year": 2026, "month": 10, "day": 3}, "accountSecurityTokenNum": len(TOKENS), "passkeysNum": 1,
+                                 "thirdPartyAccounts": {"github": True, "google": False}})
+            case "UpdateName":
+                ACCOUNT.update(body)
+            case "UpdateBirthday":
+                ACCOUNT.update({f"birthday_{k}": v for k, v in body.items()})
+            case "GetTenSubsystemTokens":
+                return self.say({"tokens": TOKENS if body["page"] == 1 else []})
+            case "RemoveSubsystemToken":
+                TOKENS[:] = [t for t in TOKENS if t["id"] != body["id"]]
+            case "ChangePassword":
+                if body["current_password"] != PASSWORD:
+                    return self.say(None, 401)
+                return self.say({"ok": True, "token": "demo-account"})
+        self.say({"ok": True})
+
+    def write(self, parts, body):
+        """改服务器、服务、规则、渠道：改的是内存里的假数据，下一帧就看得见。"""
+        lists = {"servers": FILES["snapshot"]["servers"], "services": FILES["snapshot"]["services"],
+                 "rules": FILES["alerts"]["rules"], "channels": FILES["alerts"]["channels"]}
+        match parts:
+            case ["alias"]:
+                ALIAS[body["thing"]] = body["alias"].strip()
+            case ["ssh", "look"]:
+                return self.say({"failed": "unreachable"} if body["host"] == "192.0.2.1" else {"fingerprint": "SHA256:uTf0Y3Jm8yq2kQz7bB1vE5nXoW9sLcD4hRaGpK6iM2w"})
+            case ["ssh", "install"]:
+                return self.say({"id": 9, "name": body["name"] or "new-server"} if body["password"] != "nope" else {"failed": "login", "output": ""})
+            case ["channels", _, "test"]:
+                return self.say({"ok": True, "error": None})
+            case ["servers", id, "key"]:
+                return self.say({"id": int(id), "key": "0" * 64})
+            case [name] if name in lists:
+                new = max([x["id"] for x in lists[name]], default=0) + 1
+                blank = {"health": "waiting", "eyes": [], "latency_ms": None, "cert_days": None} if name == "services" else {}
+                lists[name].append({**body, "id": new, "original": body.get("name", ""), **blank} if name != "rules" else {**body, "id": new})
+                return self.say({"id": new, "key": "0" * 64})
+            case [name, id] if name in lists:
+                at = next((x for x in lists[name] if x["id"] == int(id)), None)
+                if at is None:
+                    return self.say(None, 404)
+                if self.command == "DELETE":
+                    lists[name].remove(at)
+                else:
+                    at.update(body)
+                    if "original" in at:
+                        at["original"] = body["name"]
+            case _:
+                return self.say(None, 404)
+        self.say({"ok": True})
+
     def change(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         body = json.loads(raw or b"{}")
+        path = urlparse(self.path).path.removeprefix("/api/v1/").removeprefix("/")
+        if path.startswith(("sso/", "account/")):
+            return self.account(path, body)
+        if path in ("phone/sign-in", "phone/claim"):
+            return self.say({"id": 1, "token": "demo", "edit": EDIT, "person": FILES["session"]})
+        if not path.startswith(("phone", "phones")):
+            # 网页带的是 CSRF，手机带的是改动钥匙
+            if EDIT != self.headers.get("X-Argus-Edit") and not self.headers.get("X-Csrf-Token"):
+                return self.say(None, 403)
+            return self.write(path.split("/"), body)
         if "bark" in body:
             if body["bark"] and not body["bark"].startswith("https://"):
                 return self.say(None, 400)

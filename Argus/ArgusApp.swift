@@ -1,12 +1,12 @@
 // 应用的骨架：登录态、实时画面、五个标签页与页面之间的去处。
 
-import AuthenticationServices
 import SwiftUI
 
 /// 点得进去的页面。
 enum Page: Hashable {
     case server(Int), service(Int), incident(Int)
     case node(String, FlowSpan), edge(String, String, FlowSpan)
+    case manage(Managed), account
 }
 
 enum Area: Hashable { case servers, services, traffic, incidents, settings }
@@ -23,8 +23,11 @@ final class Argus {
     private(set) var expired = false
 
     var section = Area.servers
+    let look = FlowLook()
     var paths: [Area: [Page]] = [:]
 
+    /// 改动的钥匙，过一次面容之后在内存里留几分钟。
+    private var unlocked: (key: String, until: Date)?
     private var heardAt = Date.now
     private var listening: Task<Void, Never>?
 
@@ -54,13 +57,14 @@ final class Argus {
     func sleep() {
         listening?.cancel()
         listening = nil
+        unlocked = nil
     }
 
     private func listen() async {
         while !Task.isCancelled, let api {
             do {
                 take(try await api.get("snapshot"))
-                if person == nil { person = try await api.get("session") }
+                if person?.installUrl == nil { person = try await api.get("session") }
                 for try await line in try await api.live() where line.hasPrefix("data:") {
                     take(try Api.decoder.decode(Snapshot.self, from: Data(line.dropFirst(5).utf8)))
                 }
@@ -83,6 +87,7 @@ final class Argus {
 
     func enter(_ g: SignIn.Granted) {
         Keychain.key = g.token
+        Keychain.keep(edit: g.edit)
         (api, person, expired) = (Api(key: g.token), g.person, false)
         wake()
     }
@@ -99,11 +104,47 @@ final class Argus {
     private func forget(expired: Bool) {
         sleep()
         Keychain.key = nil
-        (api, person, snap, stale, paths, section) = (nil, nil, nil, false, [:], .servers)
+        Keychain.keep(edit: nil)
+        (api, person, snap, stale, paths, section, unlocked) = (nil, nil, nil, false, [:], .servers, nil)
         self.expired = expired
     }
 
+    // MARK: 改动
+
+    /// 改东西走这里：先过面容拿到第二把钥匙，几分钟内接着改不再问。
+    @discardableResult
+    func write<T: Decodable>(_ method: String, _ path: String, _ body: some Encodable = [String: String](), as: T.Type = Api.Nothing.self) async throws -> T {
+        guard let api else { throw ApiError.signedOut }
+        let edit = try await unlock()
+        do {
+            return try await api.send(method, path, body, edit: edit)
+        } catch ApiError.refused(403) {
+            unlocked = nil
+            throw ApiError.locked
+        }
+    }
+
+    /// 看渠道的完整网址也要这把钥匙：里面有别家的令牌。
+    func unlock() async throws -> String {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["ARGUS_KEY"] != nil { return "demo-edit" }
+        #endif
+        if let u = unlocked, u.until > .now { return u.key }
+        let key = try await Keychain.edit(why: t("app.unlock"))
+        unlocked = (key, .now + 300)
+        return key
+    }
+
+    func rename(_ name: Person.Name) { person?.name = name }
+
     // MARK: 去处
+
+    /// 从一个工作负载的详情跳到流量页，只看它。
+    func show(_ id: String, as view: FlowLook.View) {
+        look.view = view
+        if view == .orbit { look.at = id } else { (look.picked, look.fold) = ([.svc: [id]], FlowLook.Fold.none) }
+        (section, paths[.traffic]) = (.traffic, [])
+    }
 
     /// 点开通知：argus://servers/3、argus://services/5、argus://traffic、argus://incidents、argus://settings。
     func open(_ url: URL) {
@@ -173,51 +214,12 @@ struct Root: View {
                     case .incident(let id): IncidentView(id: id)
                     case .node(let id, let span): FlowView(of: .node(id), span: span)
                     case .edge(let a, let b, let span): FlowView(of: .edge(a, b), span: span)
+                    case .manage(let what): ManageView(what: what)
+                    case .account: AccountView()
                     }
                 }
         }
         .tabItem { Label(t(title), systemImage: icon) }
         .tag(s)
-    }
-}
-
-/// 还没登录。
-struct Welcome: View {
-    @Environment(Argus.self) private var argus
-    @Environment(\.webAuthenticationSession) private var web
-    @State private var busy = false
-    @State private var failure: String?
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Eye().frame(width: 96, height: 64)
-            Text(verbatim: "Argus").font(.largeTitle.bold())
-            Text(t(argus.expired ? "app.expired" : "app.welcome")).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Spacer()
-            if let failure { Text(failure).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center) }
-            Button {
-                Task { await go() }
-            } label: {
-                Text(t("app.sign_in")).frame(maxWidth: 360).padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(busy)
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity)
-        .background(Backdrop())
-    }
-
-    private func go() async {
-        (busy, failure) = (true, nil)
-        defer { busy = false }
-        do {
-            argus.enter(try await SignIn.go(web))
-        } catch ASWebAuthenticationSessionError.canceledLogin {
-            // 自己关掉的，不必说
-        } catch {
-            failure = explain(error)
-        }
     }
 }
