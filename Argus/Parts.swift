@@ -391,7 +391,8 @@ struct Curve: View {
     }
     private var bits: [Bit] {
         // 横向大约 300 点宽，抚平的宽度取 4 点
-        lines.flatMap { l in l.runs(step).enumerated().map { Bit(id: "\(l.id)-\($0)", line: l, points: Line.smooth($1, (to - from) / 75)) } }
+        // 早于左边界的点不画，否则线会伸到刻度文字上
+        lines.flatMap { l in Line(name: l.name, color: l.color, points: l.points.filter { $0.at >= from }).runs(step).enumerated().map { Bit(id: "\(l.id)-\($0)", line: l, points: Line.smooth($1, (to - from) / 75)) } }
     }
     private var most: Double {
         if let top { return top }

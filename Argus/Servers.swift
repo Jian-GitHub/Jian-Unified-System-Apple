@@ -187,6 +187,9 @@ struct ServerView: View {
     @State private var reach = Reach.live
     @State private var history: History?
     @State private var failure: String?
+    /// 实时曲线断过几次；每断一次，重新取一遍补上。
+    @State private var missed = 0
+    @State private var filling = false
 
     private var server: Server? { argus.servers.first { $0.id == id } }
 
@@ -218,7 +221,7 @@ struct ServerView: View {
         }
         // 离线的机器没有“实时”可看，先给它最近一天
         .onAppear { if server?.online == false { reach = .day } }
-        .task(id: reach) { await load() }
+        .task(id: [reach.rawValue, String(missed)]) { await load() }
         .onChange(of: server?.lastSeen) { follow() }
     }
 
@@ -232,17 +235,23 @@ struct ServerView: View {
                 if Task.isCancelled { return }
                 failure = explain(error)
             }
+            filling = false
             try? await Task.sleep(for: .seconds(300))
         } while !Task.isCancelled
     }
 
     private func follow() {
-        guard reach == .live, let s = server, let r = s.state, var h = history, s.lastSeen > h.points.last?.at ?? 0 else { return }
-        h.points.append(.init(
+        guard reach == .live, let s = server, let r = s.state, let h = history, !filling else { return }
+        let next = h.followed(by: .init(
             at: s.lastSeen, cpu: r.cpu, mem: r.mem, swap: r.swap, disk: r.disk, load: r.load.first ?? 0, netIn: r.netInSpeed, netOut: r.netOutSpeed,
             tcp: Double(r.tcp), udp: Double(r.udp), procs: Double(r.procs)))
-        if h.points.count > 200 { h.points.removeFirst() }
-        history = h
+        if let next {
+            history = next
+        } else {
+            // 补上之前，旧的曲线先留着，不闪空
+            filling = true
+            missed += 1
+        }
     }
 
     @ViewBuilder

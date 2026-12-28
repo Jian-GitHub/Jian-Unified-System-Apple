@@ -40,6 +40,12 @@ final class ArgusUITests: XCTestCase {
         try shoot("2-server")
         app.swipeUp()
         try shoot("3-server-curves")
+        // 放到后台半分钟再回来：曲线要补齐，不断开也不越界
+        XCUIDevice.shared.press(.home)
+        sleep(30)
+        app.activate()
+        sleep(4)
+        try shoot("3-server-curves-back")
 
         go("services")
         try shoot("4-services")

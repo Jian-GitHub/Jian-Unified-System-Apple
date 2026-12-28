@@ -41,6 +41,17 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(Line.smooth([(0, 1), (1, 1), (2, 1)], 1).allSatisfy { abs($0.value - 1) < 1e-9 })
 }
 
+/// 应用放后台再回来：隔得久的一点不能直接接上，否则曲线中间断开、左边越界。
+@Test func liveCurveRefillsAfterGap() throws {
+    let h: History = try reply("history-live")
+    let last = try #require(h.points.last)
+    func later(_ s: Double) -> History.Point { var p = last; p.at += s; return p }
+    #expect(h.followed(by: later(h.step))?.points.last?.at == last.at + h.step)
+    #expect(try #require(h.followed(by: later(h.step))).points.count <= 200)
+    #expect(h.followed(by: later(0))?.points.count == h.points.count)
+    #expect(h.followed(by: later(120)) == nil)
+}
+
 @Test func graphKeepsNodesApart() throws {
     let flow: Flow = try reply("traffic")
     let p = Placed(flow.nodes.map { ($0.id, $0.ns) }, flow.edges.map { ($0.id, $0.from, $0.to) })

@@ -69,6 +69,14 @@ struct History: Decodable {
     }
     var step: Double
     var points: [Point]
+
+    /// 接上新的一点；中间隔得久（应用放过后台、连接断过）就接不上，返回空，要重新取一次。
+    func followed(by p: Point) -> History? {
+        guard let last = points.last else { return .init(step: step, points: [p]) }
+        guard p.at > last.at else { return self }
+        guard p.at - last.at <= step * 2.5 else { return nil }
+        return .init(step: step, points: points.suffix(199) + [p])
+    }
 }
 
 /// 服务 → 每天 [几天前, 成功, 失败, 平均毫秒]。
