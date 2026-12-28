@@ -11,7 +11,7 @@ on:
       phone: { type: boolean, default: true, description: iPhone 走一遍界面 }
       fold: { type: boolean, default: false, description: 折叠屏也走一遍 }
 permissions: { contents: read }
-concurrency: { group: "argus-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "apps-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
   app:
