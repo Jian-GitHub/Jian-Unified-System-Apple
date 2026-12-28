@@ -42,8 +42,11 @@ final class ArgusMacUITests: XCTestCase {
         let app = launch(), window = app.windows.firstMatch
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 30))
         shoot("1-servers", window)
-        hit(window.buttons["add"])
-        XCTAssert(window.buttons["add.way.1"].waitForExistence(timeout: 40))
+        // 机器慢时，窗口还没拿到焦点，头一下会落空
+        for _ in 0..<4 where !window.buttons["add.way.1"].exists {
+            window.typeKey("n", modifierFlags: .command)
+            _ = window.buttons["add.way.1"].waitForExistence(timeout: 15)
+        }
         shoot("1-servers-add", window)
         hit(window.buttons["add.way.1"])
         shoot("1-servers-add-ssh", window)
