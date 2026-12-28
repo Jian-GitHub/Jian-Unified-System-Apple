@@ -115,14 +115,15 @@ jobs:
         run: |
           PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py '${{ matrix.shape == 'fold' && 'Duo' || 'Pro$' }}')
           echo "PHONE=$PHONE" >> "$GITHUB_ENV"
-          xcrun simctl boot "$PHONE" &
           xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -quiet
-          wait
+          # 编译完再开机，等它真的起来：Intel 上两件事一起做，会互相拖到谁也走不动
+          time xcrun simctl bootstatus "$PHONE" -b | tail -5
       - name: 界面测试与截图
         run: |
           mkdir -p shots
           python3 tools/mock.py &
           export TEST_RUNNER_SHOTS="$PWD/shots"
+          (while sleep 120; do xcrun simctl io "$PHONE" screenshot "shots/now-$(date +%H%M).png" 2>/dev/null; uptime; done) &   # 卡住时看得见停在哪
           one() {
             xcrun simctl ui "$PHONE" appearance "$2"
             TEST_RUNNER_SHOT_NAME="$1-$2-${{ matrix.shape }}" TEST_RUNNER_SHOT_LANG="$1" \
