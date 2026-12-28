@@ -74,8 +74,12 @@ struct ClockView: View {
             .background { look.page.ignoresSafeArea() }
         }
         .contentShape(.rect)
+        #if os(macOS)
+        .overlay { Clicks(double: choices.switchLook, hold: choices.switchEra).ignoresSafeArea().accessibilityHidden(true) }
+        #else
         .onTapGesture(count: 2) { choices.switchLook() }
         .onLongPressGesture(minimumDuration: 0.5) { choices.switchEra() }
+        #endif
         .sensoryFeedback(.impact, trigger: choices.era)
         .preferredColorScheme(choices.dark.map { $0 ? .dark : .light })
         .onChange(of: scheme, initial: true) { choices.showingDark = scheme == .dark }
@@ -110,3 +114,45 @@ struct ClockView: View {
         }
     }
 }
+
+#if os(macOS)
+/// Mac 上直接听鼠标：界面测试里 SwiftUI 的双击手势没有触发，窗口在后台时长按也收不到。
+private struct Clicks: NSViewRepresentable {
+    let double, hold: () -> Void
+
+    func makeNSView(context: Context) -> Pad { Pad(double: double, hold: hold) }
+    func updateNSView(_ pad: Pad, context: Context) {}
+
+    final class Pad: NSView {
+        private let double, hold: () -> Void
+        private var holding: Task<Void, Never>?
+
+        init(double: @escaping () -> Void, hold: @escaping () -> Void) {
+            self.double = double
+            self.hold = hold
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        /// 窗口不在前台时，第一次点击也算数。
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            holding?.cancel()
+            if event.clickCount == 2 { return double() }
+            guard event.clickCount == 1 else { return }
+            holding = Task {
+                try? await Task.sleep(for: .seconds(0.5))
+                if !Task.isCancelled { hold() }
+            }
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            if hypot(event.deltaX, event.deltaY) > 3 { holding?.cancel() }
+        }
+
+        override func mouseUp(with event: NSEvent) { holding?.cancel() }
+    }
+}
+#endif
