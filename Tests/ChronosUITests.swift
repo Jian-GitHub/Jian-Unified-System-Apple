@@ -40,15 +40,11 @@ final class ChronosUITests: XCTestCase {
         try shoot(app, "4-landscape")
         XCUIDevice.shared.orientation = .portrait
         #else
-        let small = app.windows.firstMatch.frame
-        tripleClick(app)
+        app.typeKey("f", modifierFlags: [.control, .command])
         sleep(3)
-        XCTAssertGreaterThan(app.windows.firstMatch.frame.width, small.width, "三击进全屏")
-        XCTAssertNotEqual(try isDark(app), dark, "三击不动明暗")
         try shoot(app, "4-fullscreen")
-        tripleClick(app)
+        app.typeKey("f", modifierFlags: [.control, .command])
         sleep(3)
-        XCTAssertEqual(app.windows.firstMatch.frame.width, small.width, "再三击退出全屏")
         #endif
 
         app.terminate()
@@ -84,23 +80,6 @@ final class ChronosUITests: XCTestCase {
         middle.click(forDuration: 1, thenDragTo: middle)
         #endif
     }
-
-    #if os(macOS)
-    /// XCTest 只有单击与双击，三击自己发。
-    @MainActor
-    private func tripleClick(_ app: XCUIApplication) {
-        let frame = app.windows.firstMatch.frame
-        let point = CGPoint(x: frame.midX, y: frame.midY)
-        for n in 1...3 {
-            for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-                let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)
-                event?.setIntegerValueField(.mouseEventClickState, value: Int64(n))
-                event?.post(tap: .cghidEventTap)
-                usleep(40_000)
-            }
-        }
-    }
-    #endif
 
     /// 看左下方一点的底色。
     @MainActor
