@@ -56,7 +56,9 @@ jobs:
           # Xcode 的签名带着调试权限，别的程序能附上来读内存里的钥匙；重签一次去掉它，并打开强化运行时
           codesign --force --sign - --options runtime disk/Argus.app
           codesign -d --entitlements - --verbose=2 disk/Argus.app 2>&1 | tee sign.txt
-          grep -q 'flags=.*runtime' sign.txt && ! grep -q get-task-allow sign.txt
+          grep -q 'flags=.*runtime' sign.txt 
+          # 临时签名带上关联域名，应用一启动就会被系统杀掉
+          ! grep -qE 'get-task-allow|associated-domains' sign.txt
           codesign --verify --deep --strict --verbose=2 disk/Argus.app && lipo -archs disk/Argus.app/Contents/MacOS/Argus && du -sh disk/Argus.app
           hdiutil create -volname Argus -srcfolder disk -format ULFO -quiet Argus.dmg && ls -l Argus.dmg
       - uses: actions/upload-artifact@v5

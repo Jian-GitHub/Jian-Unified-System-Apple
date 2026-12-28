@@ -14,7 +14,6 @@ ACCOUNT = {"id": "1", "given_name": "明", "middle_name": "", "family_name": "�
            "notification_email": "", "locate": "NZ", "language": "zh", "create_time": "2026-01-01T00:00:00Z", "last_login_time": ""}
 TOKENS = [{"id": "11", "value": "", "name": "Argus · tokyo", "date": {"year": 2026, "month": 12, "day": 27}},
           {"id": "12", "value": "", "name": "9F3A1", "date": {"year": 2026, "month": 12, "day": 20}}]
-PASSKEYS = [{"id": "QUJD", "name": "Safari", "date": {"year": 2026, "month": 9, "day": 2}, "isEnabled": True}]
 
 
 # 事件多到要翻页：把录下的那几件按天往前抄
@@ -121,11 +120,6 @@ class Mock(BaseHTTPRequestHandler):
             if body.get("password") != PASSWORD:
                 return self.say(None, 401)
             return self.say({"token": "demo-account"})
-        if path.startswith("passkeys/login/"):
-            if path.endswith("start"):
-                return self.say({"options_json": json.dumps({"publicKey": {"challenge": "AAAA", "rpId": "example.com"}}), "session_id": "s"})
-            key = json.loads(body["assertion"])
-            return self.say({"token": "demo-account"}) if any(p["id"] == key["id"] for p in PASSKEYS) else self.say(None, 401)
         if self.headers.get("Authorization") != "Bearer demo-account":
             return self.say(None, 401)
         match path.rsplit("/", 1)[-1]:
@@ -133,18 +127,10 @@ class Mock(BaseHTTPRequestHandler):
                 return self.say(ACCOUNT)
             case "GetUserSecurityInfo":
                 return self.say({"contacts": [{"id": "1", "value": "demo@example.com", "type": 1, "phoneRegion": "", "primary": True}],
-                                 "passwordUpdatedDate": {"year": 2026, "month": 10, "day": 3}, "accountSecurityTokenNum": len(TOKENS), "passkeysNum": len(PASSKEYS),
+                                 "passwordUpdatedDate": {"year": 2026, "month": 10, "day": 3}, "accountSecurityTokenNum": len(TOKENS), "passkeysNum": 1,
                                  "thirdPartyAccounts": {"github": True, "google": False}})
             case "authorize":
                 return self.bare({"code": "demo-code"})
-            case "start":
-                return self.say({"options_json": json.dumps({"publicKey": {"challenge": "AAAA", "rp": {"id": "example.com"}, "user": {"id": "AAAAAAAAAAAAAAAAAAAAAQ"}}}), "session_id": "s"})
-            case "finish":
-                PASSKEYS.insert(0, {"id": json.loads(body["credential"])["id"], "name": body["name"], "date": {"year": 2026, "month": 12, "day": 28}, "isEnabled": True})
-            case "GetTenPasskeys":
-                return self.say({"passkeys": PASSKEYS if body["page"] == 1 else []})
-            case "RemovePasskey":
-                PASSKEYS[:] = [p for p in PASSKEYS if p["id"] != body["id"]]
             case "UpdateName":
                 ACCOUNT.update(body)
             case "UpdateBirthday":
@@ -197,7 +183,7 @@ class Mock(BaseHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         body = json.loads(raw or b"{}")
         path = urlparse(self.path).path.removeprefix("/api/v1/").removeprefix("/")
-        if path.startswith(("sso/", "account/", "passkeys/")):
+        if path.startswith(("sso/", "account/")):
             return self.account(path, body)
         if path in ("phone/sign-in", "phone/claim"):
             return self.say({"id": 1, "token": "demo", "edit": EDIT, "person": FILES["session"]})

@@ -7,7 +7,7 @@
 "account.everywhere" = "다른 기기에서 로그아웃";
 "account.everywhere_hint" = "다른 곳에 로그인된 Apollo가 모두 로그아웃됩니다.";
 "account.family" = "성";
-"account.gate" = "계정을 변경하기 전에 본인인지 확인합니다.";
+"account.gate" = "계정을 변경하기 전에 비밀번호를 확인합니다.";
 "account.given" = "이름";
 "account.made_on" = "{d} 생성";
 "account.middle" = "중간 이름 (선택)";
@@ -70,7 +70,9 @@
 "app.name_optional" = "이름";
 "app.in_browser" = "브라우저에서 로그인을 완료하세요";
 "app.opens_browser" = "브라우저가 열립니다";
-"app.other_ways" = "Google, GitHub 또는 기존 패스키 사용";
+"app.other_ways" = "Google 또는 GitHub 사용";
+"app.passkey" = "패스키 사용";
+"app.passkey_unknown" = "Apollo에 등록되지 않은 패스키입니다.";
 "app.password" = "비밀번호";
 "app.plan" = "요금제 또는 메모";
 "app.region" = "지역 코드";
@@ -218,22 +220,6 @@
 "pager.shown" = "{n}개 중 {a}–{b}";
 "pager.size" = "페이지당 개수";
 
-"pass.add" = "이 기기에서 {how} 사용";
-"pass.code" = "기기 암호";
-"pass.drop" = "패스키 {name}을(를) 삭제할까요?";
-"pass.drop_body" = "더 이상 이 패스키로 로그인할 수 없습니다.";
-"pass.enable" = "켜기";
-"pass.face" = "Face ID";
-"pass.failed" = "켜지 못했습니다";
-"pass.gone" = "이 기기의 패스키가 삭제되었습니다. 비밀번호로 로그인하세요.";
-"pass.here" = "이 기기";
-"pass.later" = "나중에";
-"pass.offer" = "다음부터 {how}(으)로 로그인할까요?";
-"pass.offer_body" = "이 기기의 보안 칩에 패스키를 저장하고 Apollo 계정에 등록합니다.";
-"pass.title" = "패스키";
-"pass.touch" = "Touch ID";
-"pass.use" = "{how}(으)로 계속";
-"pass.why" = "Apollo 계정에 로그인";
 "range.1d" = "1일";
 "range.30d" = "30일";
 "range.7d" = "7일";

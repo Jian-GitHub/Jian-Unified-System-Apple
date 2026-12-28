@@ -327,8 +327,8 @@ struct Api {
 
 // MARK: - 登录
 
-/// 拿一次性的码与自己藏着的 verifier 换一把 90 天的钥匙。先向 Apollo 证明是谁：在应用里填密码，或按指纹用这台设备的通行密钥。
-/// Google、GitHub 与系统“密码”里的通行密钥只能在浏览器里用，那条路的码从 argus:// 回来，别的应用即使截到，没有 verifier 也换不了。
+/// 拿一次性的码与自己藏着的 verifier 换一把 90 天的钥匙。先向 Apollo 证明是谁：在应用里填密码，或用系统的通行密钥（见 Passkey.swift）。
+/// Google 与 GitHub 只认自己的网页，那条路的码从 argus:// 回来，别的应用即使截到，没有 verifier 也换不了。
 enum SignIn {
     struct Granted: Decodable {
         var token: String

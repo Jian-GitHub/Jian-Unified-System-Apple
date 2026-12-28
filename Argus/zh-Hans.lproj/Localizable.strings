@@ -7,7 +7,7 @@
 "account.everywhere" = "退出其他设备";
 "account.everywhere_hint" = "其他地方登录着的 Apollo 都要重新登录。";
 "account.family" = "姓";
-"account.gate" = "改账户之前，先确认是你本人。";
+"account.gate" = "改账户之前，先确认密码。";
 "account.given" = "名";
 "account.made_on" = "{d} 生成";
 "account.middle" = "中间名（可选）";
@@ -70,7 +70,9 @@
 "app.name_optional" = "名称";
 "app.in_browser" = "请在浏览器里完成登录";
 "app.opens_browser" = "会打开浏览器";
-"app.other_ways" = "用 Google、GitHub 或已有的通行密钥";
+"app.other_ways" = "用 Google 或 GitHub";
+"app.passkey" = "用通行密钥";
+"app.passkey_unknown" = "Apollo 不认识这枚通行密钥。";
 "app.password" = "密码";
 "app.plan" = "套餐或备注";
 "app.region" = "地区代码";
@@ -218,22 +220,6 @@
 "pager.shown" = "第 {a}–{b} 条，共 {n} 条";
 "pager.size" = "每页条数";
 
-"pass.add" = "在这台设备上开启{how}登录";
-"pass.code" = "设备密码";
-"pass.drop" = "移除通行密钥 {name}？";
-"pass.drop_body" = "以后不能再用它登录。";
-"pass.enable" = "开启";
-"pass.face" = "面容 ID";
-"pass.failed" = "没有开启";
-"pass.gone" = "这台设备的通行密钥已被移除，请用密码登录。";
-"pass.here" = "这台设备";
-"pass.later" = "以后再说";
-"pass.offer" = "下次用{how}登录？";
-"pass.offer_body" = "Argus 会在这台设备的安全芯片里存一枚通行密钥，并登记到你的 Apollo 账户。";
-"pass.title" = "通行密钥";
-"pass.touch" = "触控 ID";
-"pass.use" = "用{how}继续";
-"pass.why" = "登录你的 Apollo 账户";
 "range.1d" = "1 天";
 "range.30d" = "30 天";
 "range.7d" = "7 天";

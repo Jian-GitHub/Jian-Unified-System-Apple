@@ -158,3 +158,14 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(throws: (any Error).self) { try Keychain.unseal(box, LAContext(), "edit") }
 }
 #endif
+
+/// 通行密钥：Apollo 的题读得懂，系统的回答写成它认的样子；入口默认藏着。
+@MainActor @Test func passkeysSpeakWebAuthn() throws {
+    #expect(!Passkey.ready)
+    let ask = try Passkey.ask(#"{"publicKey":{"challenge":"-_8","rpId":"account.example.com","userVerification":"required"}}"#)
+    #expect(ask.challenge == Data([0xfb, 0xff]) && ask.relyingPartyIdentifier == "account.example.com")
+    let out = try Passkey.wrap(id: Data([0xfb, 0xff]), auth: Data([1]), client: Data([2]), signature: Data([3]), user: Data([4]))
+    let json = try #require(JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any])
+    #expect(json["rawId"] as? String == "-_8" && json["type"] as? String == "public-key")
+    #expect(json["response"] as? [String: String] == ["authenticatorData": "AQ", "clientDataJSON": "Ag", "signature": "Aw", "userHandle": "BA"])
+}

@@ -12,6 +12,7 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     # SwiftUI 做动画时会在自己的渲染线程上算画面，Swift 6 的运行时检查见了就让应用闪退（苹果 FB20692404、FB24158327）。编译期的检查照旧。
     OTHER_SWIFT_FLAGS: -disable-dynamic-actor-isolation
+    SYSTEM_PASSKEYS: "NO"   # 登录页要不要“用通行密钥”，要付费的开发者账号，见 README
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
@@ -31,6 +32,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, zh-Hans, ja, ko]
+        SystemPasskeys: $(SYSTEM_PASSKEYS)
         CFBundleURLTypes: [{ CFBundleURLName: argus, CFBundleURLSchemes: [argus] }]   # 点开通知回到出事的那一页
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -70,6 +72,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, zh-Hans, ja, ko]
+        SystemPasskeys: $(SYSTEM_PASSKEYS)
         CFBundleURLTypes: [{ CFBundleURLName: argus, CFBundleURLSchemes: [argus] }]
         LSApplicationCategoryType: public.app-category.developer-tools
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }

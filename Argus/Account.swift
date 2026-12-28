@@ -10,13 +10,13 @@ struct Welcome: View {
     private enum Way { case password, passkey, web }
     @Environment(Argus.self) private var argus
     @Environment(\.webAuthenticationSession) private var web
+    @Environment(\.authorizationController) private var sheet
     @AppStorage("account.email") private var email = ""
     @State private var password = ""
     /// 正走着哪条路；在网页里登录时，仍可以随时改填密码。
     @State private var way: Way?
     @State private var work: Task<Void, Never>?
     @State private var failure: String?
-    @State private var passkey = Passkey.mine
     @FocusState private var focus: Field?
 
     private var ready: Bool { email.contains("@") && !password.isEmpty && way != .password }
@@ -29,12 +29,6 @@ struct Welcome: View {
                         Eye().frame(width: 84, height: 56)
                         Text(verbatim: "Argus").font(.largeTitle.bold())
                         Text(t(argus.expired ? "app.expired" : "app.welcome")).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let passkey {
-                        VStack(spacing: 8) {
-                            PasskeyButton(busy: way == .passkey) { act(.passkey) { try await SignIn.go(passkey.open()) } }.disabled(way == .passkey)
-                            Text(verbatim: passkey.email).font(.caption).foregroundStyle(.secondary)
-                        }
                     }
                     VStack(spacing: 0) {
                         TextField(t("app.email"), text: $email)
@@ -58,9 +52,12 @@ struct Welcome: View {
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
-                        .modifier(Second(plain: passkey != nil))
+                        .buttonStyle(.borderedProminent)
                         .disabled(!ready)
                         Text(t("app.apollo")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if Passkey.ready {
+                        Button(t("app.passkey")) { act(.passkey) { try await SignIn.go(Passkey.open(sheet)) } }.buttonStyle(.borderless).font(.subheadline).disabled(way != nil)
                     }
                     if way == .web {
                         HStack(spacing: 10) {
@@ -91,12 +88,7 @@ struct Welcome: View {
         guard ready else { return }
         focus = nil
         let email = email.trimmingCharacters(in: .whitespaces)
-        act(.password) {
-            let apollo = try await Apollo.open(email: email, password: password)
-            let granted = try await SignIn.go(apollo)
-            if Passkey.possible, passkey?.email != email { argus.offer = apollo }
-            return granted
-        }
+        act(.password) { try await SignIn.go(Apollo.open(email: email, password: password)) }
     }
 
     private func stop() {
@@ -116,17 +108,9 @@ struct Welcome: View {
             switch result {
             case .success(let g): argus.enter(g)
             case .failure(ASWebAuthenticationSessionError.canceledLogin), .failure(ApiError.canceled): break  // 自己关掉的，不必说
-            case .failure(let e): (failure, passkey) = (refusal(e), Passkey.mine)
+            case .failure(let e): failure = refusal(e)
             }
         }
-    }
-}
-
-/// 有了指纹那个按钮，填密码的就退为次要。
-private struct Second: ViewModifier {
-    var plain: Bool
-    func body(content: Content) -> some View {
-        if plain { content.buttonStyle(.bordered) } else { content.buttonStyle(.borderedProminent) }
     }
 }
 
@@ -160,7 +144,7 @@ struct Apollo {
         struct Contact: Decodable { var value: String; var primary: Bool }
         var contacts: [Contact]
         var passwordUpdatedDate: Day
-        var accountSecurityTokenNum, passkeysNum: Int
+        var accountSecurityTokenNum: Int
     }
     struct Token: Decodable, Identifiable { var id, name: String; var date: Day }
 
@@ -191,9 +175,6 @@ struct AccountView: View {
     @State private var password = ""
     @State private var editing: Editing?
     @State private var dropping: Apollo.Token?
-    @State private var passkeys: [Apollo.Token] = []
-    @State private var losing: Apollo.Token?
-    @State private var here = Passkey.mine
     @State private var busy = false
     @State private var failure: String?
 
@@ -222,31 +203,18 @@ struct AccountView: View {
                 }
             }
         } message: { _ in Text(t("account.token_drop_body")) }
-        .confirmationDialog(t("pass.drop", ["name": losing?.name ?? ""]), isPresented: .init { losing != nil } set: { if !$0 { losing = nil } }, titleVisibility: .visible, presenting: losing) { x in
-            Button(t("form.delete"), role: .destructive) {
-                act {
-                    try await apollo?.ask("security/RemovePasskey", ["id": x.id])
-                    if x.id == here?.id.url64 { Passkey.forget() }
-                    try await load()
-                }
-            }
-        } message: { _ in Text(t("pass.drop_body")) }
     }
 
     /// 改账户之前先核对密码：手机解锁着被人拿走，也改不了。
     private var gate: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(t("account.gate")).font(.subheadline)
-            if let here {
-                PasskeyButton(busy: busy && password.isEmpty) { act { apollo = try await here.open(); try await load() } }.disabled(busy)
-                Divider()
-            }
             TextField(t("app.email"), text: $email)
                 .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             Divider()
             SecureField(t("app.password"), text: $password).textContentType(.password).submitLabel(.go).onSubmit(open)
             Button(action: open) { Text(t("account.open")).frame(maxWidth: .infinity).padding(.vertical, 3) }
-                .modifier(Second(plain: here != nil)).disabled(busy || password.isEmpty || !email.contains("@"))
+                .buttonStyle(.borderedProminent).disabled(busy || password.isEmpty || !email.contains("@"))
         }
         .textFieldStyle(.plain)
         .card(14)
@@ -265,42 +233,23 @@ struct AccountView: View {
         }
         .card(0)
         if let mail = s.contacts.first(where: \.primary)?.value { Facts(facts: [(t("app.email"), mail)]) }
-        Block(t("pass.title")) {
-            if !passkeys.isEmpty {
-                Rows(items: passkeys) { x in item(x, here: x.id == here?.id.url64) { losing = x } }
-            }
-            if Passkey.possible, !passkeys.contains(where: { $0.id == here?.id.url64 }), let apollo {
-                Button(t("pass.add", ["how": Passkey.how])) {
-                    act {
-                        try await Passkey.add(to: apollo, email: s.contacts.first(where: \.primary)?.value ?? "")
-                        try await load()
-                    }
-                }
-                .font(.subheadline)
-            }
-        }
-        .disabled(busy)
         Block(t("account.tokens")) {
             if tokens.isEmpty {
                 Text(t("account.no_tokens")).font(.subheadline).foregroundStyle(.secondary).card(14)
             } else {
-                Rows(items: tokens) { x in item(x) { dropping = x } }
+                Rows(items: tokens) { x in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(x.name).font(.subheadline.weight(.medium))
+                            if let d = x.date.date { Text(t("account.made_on", ["d": Say.full(d)])).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer()
+                        Button(t("form.delete"), role: .destructive) { dropping = x }.font(.subheadline)
+                    }
+                }
             }
         }
         .disabled(busy)
-    }
-
-    private func item(_ x: Apollo.Token, here: Bool = false, _ drop: @escaping () -> Void) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(x.name).font(.subheadline.weight(.medium))
-                let made = x.date.date.map { t("account.made_on", ["d": Say.full($0)]) }
-                let notes = [here ? t("pass.here") : nil, made].compactMap(\.self)
-                if !notes.isEmpty { Text(notes.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
-            }
-            Spacer()
-            Button(t("form.delete"), role: .destructive, action: drop).font(.subheadline)
-        }
     }
 
     private func row(_ name: String, _ value: String, _ tap: @escaping () -> Void) -> some View {
@@ -330,21 +279,17 @@ struct AccountView: View {
     private func reload() { act { try await load() } }
 
     private func load() async throws {
-        struct Page: Decodable { var tokens, passkeys: [Apollo.Token]? }
+        struct Page: Decodable { var tokens: [Apollo.Token] }
         guard let apollo else { return }
         let i: Apollo.Info = try await apollo.ask("GetUserInfo")
         let s: Apollo.Security = try await apollo.ask("GetUserSecurityInfo")
+        var all: [Apollo.Token] = []
         // 一页十枚
-        func every(_ path: String, _ count: Int) async throws -> [Apollo.Token] {
-            var all: [Apollo.Token] = []
-            for n in 1...20 where all.count == (n - 1) * 10 && all.count < count {
-                let page: Page = try await apollo.ask("security/\(path)", ["page": n])
-                all += page.tokens ?? page.passkeys ?? []
-            }
-            return all
+        for n in 1...20 where all.count == (n - 1) * 10 && all.count < s.accountSecurityTokenNum {
+            let page: Page = try await apollo.ask("security/GetTenSubsystemTokens", ["page": n])
+            all += page.tokens
         }
-        let keys = try await every("GetTenPasskeys", s.passkeysNum), all = try await every("GetTenSubsystemTokens", s.accountSecurityTokenNum)
-        (info, security, tokens, passkeys, here) = (i, s, all, keys, Passkey.mine)
+        (info, security, tokens) = (i, s, all)
         argus.rename(i.name)
     }
 

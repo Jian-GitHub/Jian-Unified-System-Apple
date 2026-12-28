@@ -16,15 +16,22 @@ Mac 上不用 Bark：应用留在菜单栏里、连接不断，事情一来由�
 
 ## 登录
 
-在应用里填 Apollo 的邮箱与密码，或用这台设备的通行密钥按一下指纹；密码只发给 Apollo，换回一次性的码（PKCE），再向 Argus 换两把钥匙：一把只能看，90 天不用就失效；
-另一把能改，取用它要过面容或手机密码。在网页面板的设置里可以随时移除某台手机。
-
-这台设备的通行密钥在第一次用密码登录后问一次要不要开启：私钥在安全芯片里，公钥按 WebAuthn 登记到 Apollo，与别的通行密钥列在一起，可以单独移除。
-系统“密码”里已有的通行密钥要付费的开发者账号才调得动，Google 与 GitHub 只认自己的网页，所以这三种仍走系统的登录窗口。
+在应用里填 Apollo 的邮箱与密码；密码只发给 Apollo，换回一次性的码（PKCE），再向 Argus 换两把钥匙：一把只能看，90 天不用就失效；
+另一把能改，取用它要过面容或手机密码。Google 与 GitHub 只认自己的网页，点了才打开浏览器。在网页面板的设置里可以随时移除某台手机。
 
 Mac 上这两把钥匙由安全隔区加密后存成文件，取第二把要过触控 ID 或登录密码。不用钥匙串：临时签名每次更新都会变，钥匙串会反复要密码。
 
-改姓名、生日、密码与令牌之前再核对一次密码或指纹，换来的会话只在内存里，离开账户页就没了。
+### 以后有了付费的开发者账号：打开通行密钥登录
+
+代码在 `Passkey.swift`，入口默认藏着，**还没有在真机上跑过**。系统只许有“关联域名”权限的应用调用通行密钥，临时签名硬写上它，应用一启动就会被杀掉。
+
+1. 在开发者后台给两个应用的 App ID 打开 Associated Domains，用带这项权限的描述文件签名。
+2. 权限文件里写 `com.apple.developer.associated-domains`: `webcredentials:account.jianunifiedsystem.com`。
+3. 让 `https://account.jianunifiedsystem.com/.well-known/apple-app-site-association` 以 JSON 返回
+   `{"webcredentials":{"apps":["<Team ID>.com.jianunifiedsystem.argus","<Team ID>.com.jianunifiedsystem.argus.mac"]}}`。
+4. `project.yml` 里把 `SYSTEM_PASSKEYS` 改成 `"YES"`，并改掉工作流里重新做临时签名的那几行。
+
+改姓名、生日、密码与令牌之前再核对一次密码，换来的会话只在内存里，离开账户页就没了。
 
 ## 改代码
 
@@ -49,7 +56,7 @@ open JUS.xcodeproj
 | `Traffic.swift` `FlowFilter.swift` | 流量页；筛选与归并 |
 | `FlowGraph.swift` `Galaxy.swift` | 流向图与星系图的布局 |
 | `Account.swift` | 登录页与账户页 |
-| `Passkey.swift` | 这台设备自己的通行密钥 |
+| `Passkey.swift` | 系统的通行密钥登录，入口先藏着 |
 | `Manage.swift` `Forms.swift` | 表单的外壳与服务器；服务、规则、渠道 |
 
 只有 Mac 才有的在 `Mac/`：`ArgusMac.swift` 是窗口、菜单栏与设置，`Watch.swift` 是通知，`Vault.swift` 存钥匙。
