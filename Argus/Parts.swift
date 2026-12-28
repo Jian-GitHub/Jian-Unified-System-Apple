@@ -313,6 +313,7 @@ struct Pager: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
+                .tint(.secondary)
                 .accessibilityHint(t("pager.size"))
                 .accessibilityIdentifier("pager-size")
                 Spacer(minLength: 4)

@@ -24,7 +24,7 @@ struct Welcome: View {
                     VStack(spacing: 12) {
                         Eye().frame(width: 84, height: 56)
                         Text(verbatim: "Argus").font(.largeTitle.bold())
-                        Text(t(argus.expired ? "app.expired" : "app.welcome")).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Text(t(argus.expired ? "app.expired" : "app.welcome")).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     VStack(spacing: 0) {
                         TextField(t("app.email"), text: $email)
