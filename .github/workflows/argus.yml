@@ -78,11 +78,12 @@ jobs:
           unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP" && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: 界面测试与截图
         run: |
-          mkdir -p shots
           python3 tools/mock.py &
           if [ "${{ matrix.look }}" = Dark ]; then defaults write -g AppleInterfaceStyle Dark; fi
-          TEST_RUNNER_SHOTS="$PWD/shots" TEST_RUNNER_SHOT_NAME="${{ matrix.lang }}" TEST_RUNNER_SHOT_LANG="${{ matrix.lang }}" TEST_RUNNER_SHOT_LOOK="${{ matrix.look }}" \
-            xcodebuild test -project JUS.xcodeproj -scheme ArgusMac -destination 'platform=macOS' -derivedDataPath build -only-testing:ArgusMacUITests
+          TEST_RUNNER_SHOT_LANG="${{ matrix.lang }}" TEST_RUNNER_SHOT_LOOK="${{ matrix.look }}" \
+            xcodebuild test -project JUS.xcodeproj -scheme ArgusMac -destination 'platform=macOS' -derivedDataPath build -resultBundlePath shots.xcresult -only-testing:ArgusMacUITests
+      - if: always()
+        run: xcrun xcresulttool export attachments --path shots.xcresult --output-path shots
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: "shots-mac-${{ matrix.lang }}", path: shots, if-no-files-found: ignore }
