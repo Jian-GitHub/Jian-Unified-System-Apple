@@ -1,0 +1,20 @@
+# macOS 机器没排上，GitHub 会把那一次算作失败。代码没错，就自己重排，最多六次；真的编译或测试失败，不动它。
+name: retry
+on:
+  workflow_run: { workflows: [argus], types: [completed] }
+permissions: { actions: write, checks: read }
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.event.workflow_run.id }}" }
+        run: |
+          at="repos/$GITHUB_REPOSITORY"
+          starved=0
+          for job in $(gh api "$at/actions/runs/$RUN/jobs" --jq '.jobs[] | select(.conclusion == "cancelled" or .conclusion == "failure") | .id'); do
+            gh api "$at/check-runs/$job/annotations" --jq '.[].message' | grep -q 'not acquired by Runner' || { echo "$job 不是因为排队，留给人看"; exit 0; }
+            starved=1
+          done
+          if [ "$starved" = 1 ]; then gh api -X POST "$at/actions/runs/$RUN/rerun-failed-jobs"; fi

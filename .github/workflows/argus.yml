@@ -1,51 +1,52 @@
 # Argus：每次推送都编译、测试，走一遍界面并截图；都过了，发布一个没签名的安装包（装的时候用自己的 Apple ID 签）。
-# 折叠屏的模拟器只在 Xcode 27 的机器上有，那种机器少、常常排不上，所以只在手动运行时才走折叠屏。
+# 整件事在一台机器上从头做到尾：GitHub 的 macOS 机器紧张，多要一台就多排一次队，15 分钟没排上就算失败。
+# 先用 Intel 那一池，排不上由 retry.yml 重来，重来时换 Apple 芯片那一池。
+# 折叠屏的模拟器只在 Xcode 27 的机器上有，那种机器更少，所以手动运行、勾了 fold 才走。
 name: argus
 on:
   push: { branches: [main], paths-ignore: ["**.md"] }
   pull_request:
   workflow_dispatch:
+    inputs:
+      fold: { type: boolean, default: false, description: 折叠屏也走一遍 }
 permissions: { contents: read }
 concurrency: { group: "argus-${{ github.ref }}", cancel-in-progress: true }
 
 jobs:
-  build:
-    runs-on: macos-26
-    timeout-minutes: 20
+  app:
+    runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || contains(fromJSON('["2", "4", "6"]'), github.run_attempt) && 'macos-26' || 'macos-26-intel' }}
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.shape == 'fold' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shape: ${{ fromJSON(inputs.fold && '["bar","fold"]' || '["bar"]') }}
     steps:
       - uses: actions/checkout@v5
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: 安装包
+        if: matrix.shape == 'bar'
         run: |
           xcodebuild build -project JUS.xcodeproj -scheme Argus -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build -quiet CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Argus.app Payload/
           zip -qry Argus.ipa Payload && ls -l Argus.ipa
       - uses: actions/upload-artifact@v5
+        if: matrix.shape == 'bar'
         with: { name: ipa, path: Argus.ipa }
-
-  screens:
-    runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        shape: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["bar","fold"]' || '["bar"]') }}
-    steps:
-      - uses: actions/checkout@v5
-      - run: brew install --quiet xcodegen && xcodegen generate
       - name: 编译
         run: |
           PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py '${{ matrix.shape == 'fold' && 'Duo' || 'Pro$' }}')
           echo "PHONE=$PHONE" >> "$GITHUB_ENV"
           xcrun simctl boot "$PHONE" &
-          xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination 'generic/platform=iOS Simulator' -derivedDataPath build -quiet
+          xcodebuild build-for-testing -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -quiet
           wait
+          echo "READY=1" >> "$GITHUB_ENV"
       - name: 单元测试
         if: matrix.shape == 'bar'
         run: xcodebuild test-without-building -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusTests
       - name: 界面测试与截图
-        if: ${{ !cancelled() && env.PHONE }}   # 单元测试没过也走一遍，省得再排一次队
+        if: ${{ !cancelled() && env.READY }}   # 单元测试没过也走一遍，省得再排一次队
         run: |
           mkdir -p shots
           python3 tools/mock.py &
@@ -61,7 +62,7 @@ jobs:
         with: { name: "shots-${{ matrix.shape }}", path: shots, if-no-files-found: ignore }
 
   publish:
-    needs: [build, screens]
+    needs: app
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }
