@@ -41,11 +41,13 @@ final class ChronosUITests: XCTestCase {
         try shoot(app, "4-landscape")
         XCUIDevice.shared.orientation = .portrait
         #else
-        app.typeKey("f", modifierFlags: [.control, .command])
-        sleep(3)
+        // 点绿色按钮而不是按快捷键：按键要先读完整个菜单栏，测试机上会超时。
+        let window = app.windows.firstMatch
+        let size = window.frame.size
+        window.buttons[XCUIIdentifierFullScreenWindow].firstMatch.click()
+        sleep(4)
+        XCTAssertGreaterThan(window.frame.width, size.width, "进了全屏")
         try shoot(app, "4-fullscreen")
-        app.typeKey("f", modifierFlags: [.control, .command])
-        sleep(3)
         #endif
 
         app.terminate()
