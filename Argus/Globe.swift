@@ -169,7 +169,7 @@ struct Globe: View {
             }
         }
         .overlay { Hand(pan: pan, pinch: pinch, tap: tap) }
-        .frame(height: 340)
+        .frame(height: Room.globe)
         .accessibilityElement()
         .accessibilityLabel(says)
         .onAppear {
@@ -315,45 +315,6 @@ struct Globe: View {
             write(h.name, .init(x: p.x, y: p.y - 14), .semibold)
         }
         for (p, s, x) in spots.prefix(land == nil ? 5 : 10) { write(x.title, .init(x: p.x, y: p.y + s + 9), .medium) }
-    }
-}
-
-/// 横着拖才转地球，竖着划仍归页面滚动；两指放大，点一下选国家。
-private struct Hand: UIViewRepresentable {
-    var pan: (CGPoint, Bool) -> Void
-    var pinch: (CGFloat) -> Void
-    var tap: (CGPoint, CGSize) -> Void
-
-    func makeCoordinator() -> Grip { Grip() }
-    func makeUIView(context: Context) -> UIView {
-        let v = UIView(), c = context.coordinator
-        let pan = UIPanGestureRecognizer(target: c, action: #selector(Grip.panned))
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = c
-        v.addGestureRecognizer(pan)
-        v.addGestureRecognizer(UIPinchGestureRecognizer(target: c, action: #selector(Grip.pinched)))
-        v.addGestureRecognizer(UITapGestureRecognizer(target: c, action: #selector(Grip.tapped)))
-        return v
-    }
-    func updateUIView(_: UIView, context: Context) { context.coordinator.hand = self }
-
-    final class Grip: NSObject, UIGestureRecognizerDelegate {
-        var hand: Hand?
-
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard let g = g as? UIPanGestureRecognizer else { return true }
-            let v = g.velocity(in: g.view)
-            return abs(v.x) > abs(v.y)
-        }
-        @objc func panned(_ g: UIPanGestureRecognizer) {
-            hand?.pan(g.translation(in: g.view), [.ended, .cancelled, .failed].contains(g.state))
-            g.setTranslation(.zero, in: g.view)
-        }
-        @objc func pinched(_ g: UIPinchGestureRecognizer) {
-            hand?.pinch(g.scale)
-            g.scale = 1
-        }
-        @objc func tapped(_ g: UITapGestureRecognizer) { hand?.tap(g.location(in: g.view), g.view?.bounds.size ?? .zero) }
     }
 }
 

@@ -8,6 +8,7 @@ struct ServicesView: View {
     @State private var only = Only.all
     @State private var days: Uptime = [:]
     @State private var adding = false
+    @State private var editing: Service?
 
     private var shown: [Service] {
         argus.services.filter { only == .all || $0.troubled == (only == .trouble) }.sorted { $0.troubled && !$1.troubled }
@@ -32,16 +33,18 @@ struct ServicesView: View {
                     Text(t(only == .trouble ? "service.none_trouble" : "service.none"))
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.card), spacing: 10)], spacing: 10) {
                     ForEach(shown) { s in
-                        NavigationLink(value: Page.service(s.id)) { ServiceCard(service: s, days: days[String(s.id)] ?? []) }.buttonStyle(.plain)
+                        NavigationLink(value: Page.service(s.id)) { ServiceCard(service: s, days: days[String(s.id)] ?? []) }.pressable()
+                            .contextMenu { Button(t("form.edit"), systemImage: "pencil") { editing = s } }
                     }
                 }
             }
         }
         .page()
-        .toolbar { Button(t("settings.add_service"), systemImage: "plus") { adding = true } }
+        .toolbar { Button(t("settings.add_service"), systemImage: "plus") { adding = true }.keyboardShortcut("n") }
         .sheet(isPresented: $adding) { ServiceForm(service: nil) }
+        .sheet(item: $editing) { ServiceForm(service: $0) }
         .task { await poll(300) { days = try await argus.uptime() } }
     }
 }
@@ -181,6 +184,7 @@ struct ServiceView: View {
                 DayBars(days: days, picked: picked)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onChanged { picked = min(29, max(0, Int($0.location.x / g.size.width * 30))) }.onEnded { _ in picked = nil })
+                    .onContinuousHover { if case .active(let at) = $0 { picked = min(29, max(0, Int(at.x / g.size.width * 30))) } else { picked = nil } }
             }
             .frame(height: 22)
             HStack {

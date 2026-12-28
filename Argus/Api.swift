@@ -365,17 +365,11 @@ enum SignIn {
     }
 
     private static func claim(_ path: String, _ code: String, _ verifier: String) async throws -> Granted {
-        try await Api.run(Api.with(Api.request(path), "POST", ["code": code, "verifier": verifier, "name": UIDevice.current.name, "model": model]))
-    }
-
-    /// 例如 iPhone18,1。
-    private static var model: String {
-        var u = utsname()
-        uname(&u)
-        return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        try await Api.run(Api.with(Api.request(path), "POST", ["code": code, "verifier": verifier, "name": Device.name, "model": Device.model]))
     }
 }
 
+#if os(iOS)
 /// 钥匙串里的一格。只在这台设备上，不进备份；锁屏之后仍读得到。
 enum Keychain {
     private static let slot: [CFString: Any] = [
@@ -434,3 +428,4 @@ enum Keychain {
         }
     }
 }
+#endif

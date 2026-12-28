@@ -211,7 +211,7 @@ struct FlowGraph: View {
                     }
                 }
             }
-            .frame(height: min(460, (placed?.size.height ?? 300) * k))
+            .frame(height: min(Room.graph, (placed?.size.height ?? 300) * k))
             .simultaneousGesture(MagnifyGesture().updating($pinch) { v, p, _ in p = v.magnification }.onEnded { zoom = min(1.6, max(0.3, zoom * $0.magnification)) })
             .background { GeometryReader { g in Color.clear.onChange(of: g.size.width, initial: true) { _, w in room = w } } }
             Divider()
@@ -227,6 +227,7 @@ struct FlowGraph: View {
                 } label: {
                     Image(systemName: zoom == whole ? "plus.magnifyingglass" : "arrow.down.right.and.arrow.up.left").frame(width: 32, height: 32)
                 }
+                .buttonStyle(.borderless)
                 .accessibilityLabel(t(zoom == whole ? "traffic.zoom_in" : "traffic.zoom_fit"))
             }
             .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 8)

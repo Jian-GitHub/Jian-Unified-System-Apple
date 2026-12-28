@@ -1,0 +1,16 @@
+// 只有 Mac 用的，与在 Mac 上说法不同的几句。
+"app.expired" = "This Mac was signed out. Sign in again to continue.";
+"app.locked" = "This Mac can’t make changes yet. Sign out, then sign in again.";
+"app.sign_out_sure" = "This Mac will stop showing alerts.";
+"mac.at_login" = "Open at login";
+"mac.connecting" = "Connecting…";
+"mac.denied" = "Notifications for Argus are turned off";
+"mac.go" = "Go";
+"mac.hint" = "Argus keeps watching from the menu bar after you close the window. Alerts don’t arrive while your Mac is asleep or after you quit.";
+"mac.notify" = "Notify me when something goes wrong";
+"mac.open" = "Open Argus";
+"mac.open_system" = "Open System Settings…";
+"mac.quit" = "Quit Argus";
+"mac.stale" = "Reconnecting…";
+"mac.tried" = "This is what an alert looks like.";
+"mac.try" = "Preview an alert";

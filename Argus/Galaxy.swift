@@ -222,7 +222,7 @@ struct Galaxy: View {
             }
             Spacer(minLength: 8)
             if zoom > 1 {
-                Button { withAnimation { zoom = 1 } } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }.accessibilityLabel(t("traffic.zoom_fit"))
+                Button { withAnimation { zoom = 1 } } label: { Image(systemName: "arrow.down.right.and.arrow.up.left") }.buttonStyle(.borderless).accessibilityLabel(t("traffic.zoom_fit"))
             }
         }
     }
@@ -246,7 +246,7 @@ struct Galaxy: View {
                     }
                     Spacer()
                     Button { look.at = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
-                        .accessibilityLabel(t("traffic.orbit.clear"))
+                        .buttonStyle(.borderless).accessibilityLabel(t("traffic.orbit.clear"))
                 }
                 Picker(t("traffic.orbit.depth"), selection: Bindable(look).depth) {
                     ForEach([1, 2], id: \.self) { Text(t("traffic.orbit.depth_\($0)")).tag($0) }

@@ -1,0 +1,16 @@
+// 只有 Mac 用的，与在 Mac 上说法不同的几句。
+"app.expired" = "このMacのサインインは無効になりました。もう一度サインインしてください。";
+"app.locked" = "このMacではまだ変更できません。サインアウトして、もう一度サインインしてください。";
+"app.sign_out_sure" = "サインアウトすると、このMacに通知が表示されなくなります。";
+"mac.at_login" = "ログイン時に開く";
+"mac.connecting" = "接続中…";
+"mac.denied" = "Argusの通知がシステムでオフになっています";
+"mac.go" = "移動";
+"mac.hint" = "ウインドウを閉じても、Argusはメニューバーで見守り続けます。Macのスリープ中や終了後は通知が届きません。";
+"mac.notify" = "問題が起きたら通知する";
+"mac.open" = "Argusを開く";
+"mac.open_system" = "システム設定を開く…";
+"mac.quit" = "Argusを終了";
+"mac.stale" = "再接続中…";
+"mac.tried" = "通知はこのように表示されます。";
+"mac.try" = "通知を試す";

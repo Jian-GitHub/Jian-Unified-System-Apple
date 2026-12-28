@@ -1,4 +1,4 @@
-# Argus：每次推送都编译、跑单元测试，都过了就发布一个没签名的安装包（装的时候用自己的 Apple ID 签）。
+# Argus：每次推送都编译、跑单元测试，都过了就发布两个安装包：没签名的 Argus.ipa（装的时候用自己的 Apple ID 签）与临时签名的 Argus.dmg。
 # 用 Intel 的机器：苹果芯片的那一池紧张，15 分钟没排上就算失败，Intel 几秒就分到。它的模拟器太慢，走不了界面。
 # 所以走一遍界面、逐页截图放在手动运行里，用苹果芯片的机器，合进 main 之前跑；没排上由 retry.yml 重来。
 # 折叠屏的模拟器只在 Xcode 27 的机器上有，那种机器更少，勾了 fold 才走。
@@ -8,6 +8,7 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      phone: { type: boolean, default: true, description: iPhone 走一遍界面 }
       fold: { type: boolean, default: false, description: 折叠屏也走一遍 }
 permissions: { contents: read }
 concurrency: { group: "argus-${{ github.ref }}", cancel-in-progress: true }
@@ -36,8 +37,46 @@ jobs:
           PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py 'Pro$')
           xcodebuild test -project JUS.xcodeproj -scheme Argus -destination "id=$PHONE" -derivedDataPath build -only-testing:ArgusTests -quiet
 
+  # Mac 应用：用 Intel 的机器编译苹果芯片的版本。界面不必开模拟器，这台机器就走得了；截图仍只在手动运行时做。
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: XcodeGen   # 直接取发布包：Homebrew 已不再支持 Intel
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/x.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/x.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP" && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: 安装包   # 临时签名：苹果芯片不运行完全没签名的程序
+        run: |
+          xcodebuild build -project JUS.xcodeproj -scheme ArgusMac -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build -quiet ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          mkdir disk && cp -R build/Build/Products/Release/Argus.app disk/ && ln -s /Applications disk/Applications
+          codesign --verify --deep --strict --verbose=2 disk/Argus.app && lipo -archs disk/Argus.app/Contents/MacOS/Argus && du -sh disk/Argus.app
+          hdiutil create -volname Argus -srcfolder disk -format ULFO -quiet Argus.dmg && ls -l Argus.dmg
+      - uses: actions/upload-artifact@v5
+        with: { name: dmg, path: Argus.dmg }
+      - name: 单元测试
+        run: xcodebuild test -project JUS.xcodeproj -scheme ArgusMac -destination 'platform=macOS' -derivedDataPath build -only-testing:ArgusMacTests -quiet
+      - name: 界面测试与截图
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p shots
+          python3 tools/mock.py &
+          export TEST_RUNNER_SHOTS="$PWD/shots"
+          one() {
+            if [ "$2" = Dark ]; then defaults write -g AppleInterfaceStyle Dark; else defaults delete -g AppleInterfaceStyle 2>/dev/null || true; fi
+            TEST_RUNNER_SHOT_NAME="$1-$2" TEST_RUNNER_SHOT_LANG="$1" TEST_RUNNER_SHOT_LOOK="$2" \
+              xcodebuild test -project JUS.xcodeproj -scheme ArgusMac -destination 'platform=macOS' -derivedDataPath build -only-testing:ArgusMacUITests
+          }
+          one zh-Hans Light && one en Dark && one ja Light && one ko Dark
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: shots-mac, path: shots, if-no-files-found: ignore }
+
   screens:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.phone
     runs-on: ${{ matrix.shape == 'fold' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 40
     strategy:
@@ -80,12 +119,12 @@ jobs:
         with: { name: "shots-${{ matrix.shape }}", path: shots, if-no-files-found: ignore }
 
   publish:
-    needs: app
+    needs: [app, mac]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v5
-        with: { name: ipa }
+        with: { merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "argus-${{ github.run_number }}" Argus.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Argus ${{ github.run_number }}" --generate-notes
+        run: gh release create "argus-${{ github.run_number }}" Argus.ipa Argus.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Argus ${{ github.run_number }}" --generate-notes

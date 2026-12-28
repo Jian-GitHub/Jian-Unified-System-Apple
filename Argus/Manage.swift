@@ -28,6 +28,7 @@ struct Sheet<Content: View>: View {
                 if let failure { Section { Text(failure).foregroundStyle(Color.down) } }
             }
             .disabled(busy)
+            .sheetSize(title)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -98,7 +99,7 @@ struct Command: View {
         Text(text).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
         HStack {
             Button(t(copied ? "form.copied" : "form.copy"), systemImage: copied ? "checkmark" : "doc.on.doc") {
-                UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: secret ? [.expirationDate: Date.now + 600] : [:])
+                Device.copy(text, secret: secret)
                 copied = true
             }
             Spacer()
@@ -324,6 +325,7 @@ struct Steps<Content: View>: View {
                 }
             }
             .disabled(busy)
+            .sheetSize(title)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

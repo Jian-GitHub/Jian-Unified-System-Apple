@@ -3,3 +3,4 @@ Argus/Info.plist
 build/
 .DS_Store
 __pycache__/
+Mac/Info.plist

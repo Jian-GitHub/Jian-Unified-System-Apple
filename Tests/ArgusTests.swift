@@ -1,4 +1,6 @@
+import CryptoKit
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import Argus
 
@@ -132,3 +134,27 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     (s.lat, s.lon) = (-36.85, 174.76)
     #expect(s.turn(a).z > 0.999, "朝着哪里，哪里就在正中")
 }
+
+#if os(macOS)
+/// 开始说一次，结束说一次；第一次打开不翻旧账，睡醒后只补说还没完的。
+@Test func incidentsAreToldOnce() throws {
+    let ledger: Ledger = try reply("incidents")
+    let open = ledger.open.map(\.id)
+    var told = Told()
+    #expect(told.hear(ledger).isEmpty)
+    #expect(told.hear(ledger).isEmpty)
+    told = Told(open: [])
+    #expect(Set(told.hear(ledger).map { if case .opened(let id) = $0 { id } else { -1 } }) == Set(open))
+    let over = try #require(ledger.past.first)
+    told = Told(open: Set(open + [over.id]))
+    #expect(told.hear(ledger) == [.closed(over.id)])
+}
+
+/// 虚拟机里没有安全隔区，就只在真的 Mac 上验。
+@Test(.enabled(if: SecureEnclave.isAvailable)) func secretsOpenOnlyWithTheirName() throws {
+    let box = try Keychain.seal("k-1", .privateKeyUsage, "key")
+    #expect(!String(decoding: box, as: UTF8.self).contains("k-1"))
+    #expect(try Keychain.unseal(box, LAContext(), "key") == "k-1")
+    #expect(throws: (any Error).self) { try Keychain.unseal(box, LAContext(), "edit") }
+}
+#endif

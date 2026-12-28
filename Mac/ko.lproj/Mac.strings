@@ -1,0 +1,16 @@
+// 只有 Mac 用的，与在 Mac 上说法不同的几句。
+"app.expired" = "이 Mac의 로그인이 만료되었습니다. 다시 로그인하세요.";
+"app.locked" = "이 Mac에서는 아직 변경할 수 없습니다. 로그아웃한 뒤 다시 로그인하세요.";
+"app.sign_out_sure" = "로그아웃하면 이 Mac에 더 이상 알림이 표시되지 않습니다.";
+"mac.at_login" = "로그인 시 열기";
+"mac.connecting" = "연결 중…";
+"mac.denied" = "시스템에서 Argus 알림이 꺼져 있습니다";
+"mac.go" = "이동";
+"mac.hint" = "창을 닫아도 Argus는 메뉴 막대에서 계속 지켜봅니다. Mac이 잠자기 상태이거나 앱을 종료하면 알림이 오지 않습니다.";
+"mac.notify" = "문제가 생기면 알림";
+"mac.open" = "Argus 열기";
+"mac.open_system" = "시스템 설정 열기…";
+"mac.quit" = "Argus 종료";
+"mac.stale" = "다시 연결 중…";
+"mac.tried" = "알림은 이렇게 표시됩니다.";
+"mac.try" = "알림 미리 보기";

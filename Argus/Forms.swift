@@ -99,6 +99,7 @@ struct ManageView: View {
                 case .channels: .channel(nil)
                 }
             }
+            .keyboardShortcut("n")
             .accessibilityIdentifier("add")
         }
         .sheet(item: $form, onDismiss: { Task { await load() } }) { f in

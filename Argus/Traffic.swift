@@ -14,6 +14,7 @@ struct SpanPicker: View {
             ForEach(FlowSpan.allCases, id: \.self) { Text(t("traffic.span.\($0.rawValue)")).tag($0) }
         }
         .pickerStyle(.segmented)
+        .labelsHidden()
     }
 }
 
@@ -77,11 +78,12 @@ struct TrafficView: View {
             if let flow, !flow.configured {
                 Blank(title: t("traffic.off_title"), text: t("traffic.off_body"), icon: "point.3.connected.trianglepath.dotted")
             } else {
-                VStack(spacing: 10) {
+                Room.bars {
                     Picker(t("server.view"), selection: Bindable(look).view) {
                         ForEach(FlowLook.View.allCases, id: \.self) { Text(t("traffic.view.\($0.rawValue)")).tag($0) }
                     }
                     .pickerStyle(.segmented)
+        .labelsHidden()
                     SpanPicker(span: $span)
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
@@ -163,6 +165,7 @@ struct TrafficView: View {
             .background(.regularMaterial, in: Capsule())
             .overlay { Capsule().strokeBorder(on.isEmpty ? Color.primary.opacity(0.1) : .accentColor.opacity(0.6), lineWidth: 1) }
         }
+        .bareMenu()
         .menuActionDismissBehavior(.disabled)
     }
 

@@ -1,4 +1,4 @@
-// 应用的骨架：登录态、实时画面、五个标签页与页面之间的去处。
+// 应用的骨架：登录态、实时画面、页面之间的去处；iPhone 的五个标签页也在这里，Mac 的窗口与菜单栏在 Mac/ArgusMac.swift。
 
 import SwiftUI
 
@@ -9,7 +9,8 @@ enum Page: Hashable {
     case manage(Managed), account
 }
 
-enum Area: Hashable { case servers, services, traffic, incidents, settings }
+/// 一级页面。告警规则、通知渠道与账户在 iPhone 上收在“设置”里，在 Mac 的侧边栏里各占一行。
+enum Area: Hashable { case servers, services, traffic, incidents, settings, manage(Managed), account }
 
 /// 全应用共用的一份：谁登录着、此刻的画面、正看着哪一页。
 @Observable
@@ -168,6 +169,7 @@ final class Argus {
     }
 }
 
+#if os(iOS)
 @main
 struct ArgusApp: App {
     @State private var argus = Argus()
@@ -210,19 +212,27 @@ struct Root: View {
         NavigationStack(path: argus.path(s)) {
             content()
                 .navigationTitle(t(title))
-                .navigationDestination(for: Page.self) { page in
-                    switch page {
-                    case .server(let id): ServerView(id: id)
-                    case .service(let id): ServiceView(id: id)
-                    case .incident(let id): IncidentView(id: id)
-                    case .node(let id, let span): FlowView(of: .node(id), span: span)
-                    case .edge(let a, let b, let span): FlowView(of: .edge(a, b), span: span)
-                    case .manage(let what): ManageView(what: what)
-                    case .account: AccountView()
-                    }
-                }
+                .pages()
         }
         .tabItem { Label(t(title), systemImage: icon) }
         .tag(s)
+    }
+}
+#endif
+
+extension View {
+    /// 从一级页面点进去的那些。
+    func pages() -> some View {
+        navigationDestination(for: Page.self) { page in
+            switch page {
+            case .server(let id): ServerView(id: id)
+            case .service(let id): ServiceView(id: id)
+            case .incident(let id): IncidentView(id: id)
+            case .node(let id, let span): FlowView(of: .node(id), span: span)
+            case .edge(let a, let b, let span): FlowView(of: .edge(a, b), span: span)
+            case .manage(let what): ManageView(what: what)
+            case .account: AccountView()
+            }
+        }
     }
 }

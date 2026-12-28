@@ -10,6 +10,7 @@ struct ServersView: View {
     @State private var only = Only.all
     @AppStorage("servers.order") private var order = Order.default
     @State private var adding = false
+    @State private var task: ServerTask?
 
     private var shown: [Server] {
         let list = argus.servers.filter { only == .all || $0.online == (only == .online) }
@@ -42,9 +43,10 @@ struct ServersView: View {
                     Text(t(only == .offline ? "overview.none_offline" : "overview.none"))
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.card), spacing: 10)], spacing: 10) {
                     ForEach(shown) { s in
-                        NavigationLink(value: Page.server(s.id)) { ServerCard(server: s) }.buttonStyle(.plain)
+                        NavigationLink(value: Page.server(s.id)) { ServerCard(server: s) }.pressable()
+                            .contextMenu { ServerMenu(server: s) { task = $0 } }
                     }
                 }
             }
@@ -58,15 +60,16 @@ struct ServersView: View {
             } label: {
                 Label(t("overview.sort"), systemImage: "arrow.up.arrow.down")
             }
-            Button(t("settings.add_server"), systemImage: "plus") { adding = true }
+            Button(t("settings.add_server"), systemImage: "plus") { adding = true }.keyboardShortcut("n")
         }
         .sheet(isPresented: $adding) { AddServer() }
+        .sheet(item: $task) { $0.form }
     }
 
     private var tiles: some View {
         let all = argus.servers
         let online = all.count { $0.online }
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10)], spacing: 10) {
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.card), spacing: 10)], spacing: 10) {
             Tile(title: t("overview.total"), color: .accentColor, n: all.count, chosen: false) { only = .all }
             Tile(title: t("overview.online"), color: .up, n: online, chosen: only == .online) { only = only == .online ? .all : .online }
             Tile(title: t("overview.offline"), color: online < all.count ? .down : .secondary, n: all.count - online, chosen: only == .offline) {
@@ -180,6 +183,7 @@ struct ReachPicker: View {
             ForEach(from, id: \.self) { Text(t("range.\($0.rawValue)")).tag($0) }
         }
         .pickerStyle(.segmented)
+        .labelsHidden()
     }
 }
 

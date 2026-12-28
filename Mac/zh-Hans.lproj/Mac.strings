@@ -1,0 +1,16 @@
+// 只有 Mac 用的，与在 Mac 上说法不同的几句。
+"app.expired" = "这台 Mac 的登录已失效，请重新登录。";
+"app.locked" = "这台 Mac 还不能改动。退出登录，再登录一次就可以了。";
+"app.sign_out_sure" = "退出后，这台 Mac 不再弹出告警。";
+"mac.at_login" = "登录 Mac 时自动打开";
+"mac.connecting" = "正在连接…";
+"mac.denied" = "系统里关掉了 Argus 的通知";
+"mac.go" = "前往";
+"mac.hint" = "关掉窗口后，Argus 仍在菜单栏里看着。退出应用，或 Mac 睡眠时，收不到通知。";
+"mac.notify" = "出事时弹通知";
+"mac.open" = "打开 Argus";
+"mac.open_system" = "打开系统设置…";
+"mac.quit" = "退出 Argus";
+"mac.stale" = "正在重新连接…";
+"mac.tried" = "通知是这个样子。";
+"mac.try" = "看看通知的样子";

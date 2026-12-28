@@ -8,6 +8,10 @@ import SwiftUI
 /// 取一句文案并填上 {名字}。文案与网页同源；“单数 | 复数”按 count 挑。
 func t(_ key: String, _ fill: [String: String] = [:], count: Int? = nil) -> String {
     var s = Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+    #if os(macOS)
+    // 几句说法不同（“这台 Mac”），和只有 Mac 用的，在它自己那张表里
+    s = Bundle.main.localizedString(forKey: key, value: s, table: "Mac")
+    #endif
     if let count {
         let forms = s.components(separatedBy: " | ")
         s = forms.count > 1 && count != 1 ? forms[1] : forms[0]
@@ -126,12 +130,6 @@ struct Flag: View {
 // MARK: - 颜色与标志
 
 extension Color {
-    init(_ light: UInt32, _ dark: UInt32) {
-        self.init(uiColor: UIColor { traits in
-            let v = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
-        })
-    }
     /// 状态色只用来说状态，旁边总有文字。
     static let up = Color(0x2E9E5B, 0x43B873)
     static let warn = Color(0xE39A0B, 0xE8AC38)
@@ -160,21 +158,26 @@ extension Service.Health {
 
 /// 上下两道不相接的弧、一个环：睁着的眼。Argus 是百眼巨人。
 struct Eye: View {
+    /// 画在 32 × 32 的格子里，上下各空着 5。
+    static let path: Path = {
+        var p = Path()
+        p.move(to: .init(x: 2, y: 16))
+        p.addCurve(to: .init(x: 16, y: 7), control1: .init(x: 5.5, y: 10), control2: .init(x: 10.5, y: 7))
+        p.addCurve(to: .init(x: 30, y: 16), control1: .init(x: 21.5, y: 7), control2: .init(x: 26.5, y: 10))
+        p.move(to: .init(x: 7, y: 20.5))
+        p.addCurve(to: .init(x: 16, y: 25), control1: .init(x: 9.7, y: 23.5), control2: .init(x: 12.7, y: 25))
+        p.addCurve(to: .init(x: 25, y: 20.5), control1: .init(x: 19.3, y: 25), control2: .init(x: 22.3, y: 23.5))
+        p.addEllipse(in: .init(x: 12, y: 12, width: 8, height: 8))
+        return p
+    }()
+
     var body: some View {
         Canvas { g, size in
             let k = min(size.width / 32, size.height / 22)
             g.translateBy(x: size.width / 2, y: size.height / 2)
             g.scaleBy(x: k, y: k)
             g.translateBy(x: -16, y: -16)
-            var p = Path()
-            p.move(to: .init(x: 2, y: 16))
-            p.addCurve(to: .init(x: 16, y: 7), control1: .init(x: 5.5, y: 10), control2: .init(x: 10.5, y: 7))
-            p.addCurve(to: .init(x: 30, y: 16), control1: .init(x: 21.5, y: 7), control2: .init(x: 26.5, y: 10))
-            p.move(to: .init(x: 7, y: 20.5))
-            p.addCurve(to: .init(x: 16, y: 25), control1: .init(x: 9.7, y: 23.5), control2: .init(x: 12.7, y: 25))
-            p.addCurve(to: .init(x: 25, y: 20.5), control1: .init(x: 19.3, y: 25), control2: .init(x: 22.3, y: 23.5))
-            p.addEllipse(in: .init(x: 12, y: 12, width: 8, height: 8))
-            g.stroke(p, with: .foreground, style: .init(lineWidth: 1.9, lineCap: .round))
+            g.stroke(Self.path, with: .foreground, style: .init(lineWidth: 1.9, lineCap: .round))
         }
         .foregroundStyle(.primary)
         .accessibilityHidden(true)
@@ -326,9 +329,10 @@ struct Pager: View {
                         Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
                     }
                     .font(.footnote).foregroundStyle(.secondary)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: Room.tap)
                     .contentShape(Rectangle())
                 }
+                .bareMenu()
                 .tint(.secondary)
                 .accessibilityHint(t("pager.size"))
                 .accessibilityIdentifier("pager-size")
@@ -342,8 +346,9 @@ struct Pager: View {
 
     private func turn(_ icon: String, _ name: String, _ to: Int) -> some View {
         Button { page = to } label: {
-            Image(systemName: icon).font(.subheadline.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: icon).font(.subheadline.weight(.semibold)).frame(width: Room.tap, height: Room.tap).contentShape(Rectangle())
         }
+        .buttonStyle(.borderless)
         .disabled(to < 1 || to > last)
         .accessibilityLabel(t(name))
         .accessibilityIdentifier(name)
@@ -393,7 +398,7 @@ struct Tile: View {
             .card()
             .overlay { if chosen { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 1.5) } }
         }
-        .buttonStyle(.plain)
+        .pressable()
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
@@ -548,7 +553,18 @@ struct Curve: View {
                 AxisValueLabel { if let n = v.as(Double.self) { Text(say(n)) } }
             }
         }
+        #if os(iOS)
         .chartXSelection(value: $picked)
+        #else
+        .chartOverlay { chart in
+            GeometryReader { g in
+                Color.clear.contentShape(Rectangle()).onContinuousHover { hover in
+                    // 指针移过去就读数，不必按住
+                    if case .active(let at) = hover, let plot = chart.plotFrame { picked = chart.value(atX: at.x - g[plot].minX) } else { picked = nil }
+                }
+            }
+        }
+        #endif
         .chartLegend(.hidden)
     }
 

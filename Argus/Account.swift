@@ -37,6 +37,7 @@ struct Welcome: View {
                             .focused($focus, equals: .password).submitLabel(.go).onSubmit(enter)
                             .padding(14)
                     }
+                    .textFieldStyle(.plain)
                     .card(0)
                     VStack(spacing: 14) {
                         if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).multilineTextAlignment(.center) }
@@ -51,7 +52,7 @@ struct Welcome: View {
                         .disabled(!ready)
                         Text(t("app.apollo")).font(.caption).foregroundStyle(.secondary)
                     }
-                    Button(t("app.other_ways")) { act { try await SignIn.go(web) } }.font(.subheadline).disabled(busy)
+                    Button(t("app.other_ways")) { act { try await SignIn.go(web) } }.buttonStyle(.borderless).font(.subheadline).disabled(busy)
                 }
                 .padding(24)
                 .frame(maxWidth: 420)
@@ -186,6 +187,7 @@ struct AccountView: View {
             Button(action: open) { Text(t("account.open")).frame(maxWidth: .infinity).padding(.vertical, 3) }
                 .buttonStyle(.borderedProminent).disabled(busy || password.isEmpty || !email.contains("@"))
         }
+        .textFieldStyle(.plain)
         .card(14)
     }
 
@@ -314,7 +316,7 @@ private struct BirthdayForm: View {
             try await apollo.ask("UpdateBirthday", Apollo.Day(year: c.year ?? 0, month: c.month ?? 0, day: c.day ?? 0))
             done()
         } content: {
-            DatePicker(t("account.birthday"), selection: $day, in: ...Date.now, displayedComponents: .date).datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
+            DatePicker(t("account.birthday"), selection: $day, in: ...Date.now, displayedComponents: .date).wheelDate().labelsHidden().frame(maxWidth: .infinity)
         }
     }
 }
