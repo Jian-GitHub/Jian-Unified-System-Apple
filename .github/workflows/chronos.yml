@@ -38,8 +38,9 @@ jobs:
             Chronos-macOS.zip
       - name: 测试与截图
         run: |
-          mkdir -p shots
-          TEST_RUNNER_SHOTS="$PWD/shots" xcodebuild test -project JUS.xcodeproj -scheme ChronosMac -destination platform=macOS -derivedDataPath build CODE_SIGN_IDENTITY=-
+          xcodebuild test -project JUS.xcodeproj -scheme ChronosMac -destination platform=macOS -derivedDataPath build -resultBundlePath mac.xcresult CODE_SIGN_IDENTITY=-
+      - run: xcrun xcresulttool export attachments --path mac.xcresult --output-path shots
+        if: always()
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: shots-mac, path: shots, if-no-files-found: ignore }
@@ -56,12 +57,13 @@ jobs:
           unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP" && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: 走一遍手势并截图
         run: |
-          mkdir -p shots
           PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py 'Pro$')
           xcrun simctl boot "$PHONE" &
           xcodebuild build-for-testing -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build -quiet
           xcrun simctl bootstatus "$PHONE"   # 没开完机就测，应用会启动超时
-          TEST_RUNNER_SHOTS="$PWD/shots" xcodebuild test-without-building -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build
+          xcodebuild test-without-building -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build -resultBundlePath phone.xcresult
+      - run: xcrun xcresulttool export attachments --path phone.xcresult --output-path shots
+        if: always()
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: shots-ios, path: shots, if-no-files-found: ignore }

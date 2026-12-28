@@ -1,7 +1,7 @@
 import ImageIO
 import XCTest
 
-/// 双击换明暗、长按换历法、重开还记得；边走边截图，落在 SHOTS 指的目录。
+/// 双击换明暗、长按换历法、重开还记得；边走边截图。
 final class ChronosUITests: XCTestCase {
     @MainActor
     func testGestures() throws {
@@ -93,14 +93,12 @@ final class ChronosUITests: XCTestCase {
         return pixel < 128
     }
 
+    /// Mac 的测试进程在沙盒里，写不了外面的目录；截图附在测试结果里，由工作流导出。
     @MainActor
     private func shoot(_ app: XCUIApplication, _ name: String) throws {
-        guard let dir = ProcessInfo.processInfo.environment["SHOTS"] else { return }
-        #if os(iOS)
-        let file = "\(dir)/ios-\(name).png"
-        #else
-        let file = "\(dir)/mac-\(name).png"
-        #endif
-        try app.windows.firstMatch.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file))
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }
