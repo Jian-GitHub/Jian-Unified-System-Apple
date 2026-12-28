@@ -32,7 +32,7 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(Say.uptime(99_999, 1) == "99.99%")
     #expect(Say.uptime(5, 0) == "100%")
     #expect(Say.errors(0.0001) == "<0.1%")
-    #expect(Say.flag("JP") == "🇯🇵" && Say.flag("jp").isEmpty && Say.flag("TW") == "TW")
+    #expect(Say.flag("JP") == "🇯🇵" && Say.flag("jp").isEmpty && Say.flag("TW").isEmpty)
     #expect(Say.rate(100).contains("100") && Say.rate(0.2).contains("12"))
 }
 

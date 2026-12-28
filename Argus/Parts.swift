@@ -100,27 +100,12 @@ enum Say {
         Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: d).day ?? 0
     }
     static func region(_ code: String) -> String { locale.localizedString(forRegionCode: code) ?? code }
-    /// 旗帜或地位有争议的地区不画旗，只写代码：面板只说请求从哪里来，不替任何一方表态。网页那边是 Flag.vue，两边一致。
-    static let plain: Set = ["TW", "PS", "XK", "EH"]
-    /// JP → 🇯🇵，TW → TW
+    /// 旗帜或地位有争议的地区不画旗：面板只说请求从哪里来，不替任何一方表态。网页那边是 format.ts 的 hasFlag，两边一致。
+    private static let plain: Set = ["TW", "PS", "XK", "EH"]
+    /// JP → 🇯🇵；没有就是空的
     static func flag(_ code: String) -> String {
-        if plain.contains(code) { return code }
-        guard code.count == 2, code.allSatisfy({ $0.isASCII && $0.isUppercase }) else { return "" }
+        guard !plain.contains(code), code.count == 2, code.allSatisfy({ $0.isASCII && $0.isUppercase }) else { return "" }
         return String(String.UnicodeScalarView(code.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 + $0.value - 65) }))
-    }
-}
-
-/// 一面旗，或者同样大小的代码牌。
-struct Flag: View {
-    var code: String
-    var body: some View {
-        if Say.plain.contains(code) {
-            Text(verbatim: code).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).fixedSize()
-                .frame(width: 19, height: 14)
-                .background(.gray.opacity(0.22), in: .rect(cornerRadius: 3))
-        } else {
-            Text(verbatim: Say.flag(code))
-        }
     }
 }
 
