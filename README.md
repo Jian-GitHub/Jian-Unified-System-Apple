@@ -39,15 +39,13 @@ open JUS.xcodeproj
 
 ## 装到手机上
 
-免费的 Apple ID 可以给自己的手机签名：签名 7 天到期，同时最多装 3 个这样的应用（SideStore 自己算一个）。
-用 [SideStore](https://docs.sidestore.io/docs/installation/prerequisites) 装：只有第一次要电脑，以后在手机上续签。
+免费的 Apple ID 可以给自己的手机签名：签名 7 天到期，同时最多装 3 个这样的应用。
 
-1. iPhone 装 App Store 里的 WireGuard，导入 SideStore 文档给的 `SideStore.conf`。
-2. Mac 上装 [iloader](https://github.com/nab138/iloader)，数据线连上 iPhone，登录 Apple ID，选 Install SideStore (Stable)。
+1. 从 [Releases](../../releases/latest) 下载 `Argus.ipa`。
+2. Mac 上装 [iloader](https://github.com/nab138/iloader)，数据线连上 iPhone，登录 Apple ID，导入这个 IPA。
 3. iPhone 上：“设置 → 通用 → VPN 与设备管理”里信任自己；“隐私与安全性”里打开开发者模式（会重启）。
-4. 打开 WireGuard 的隧道；SideStore 的 Settings → User Customizations 里开启 EMProxy (WireGuard) Server 并重启它，
-   登录同一个 Apple ID，在 My Apps 里点一次“7 DAYS”。
-5. 从 [Releases](../../releases/latest) 下载 `Argus.ipa`，在 SideStore 的 My Apps 里导入。
-6. 续签：连着 Wi-Fi、开着隧道，在 My Apps 里点剩余天数。它也会在后台自己续，但不保证，每周看一眼。
+4. 每 7 天连线再装一次，就是续签。
+
+SideStore 可以在手机上续签，但 2026-11-20 起苹果拒绝它的登录（[503](https://github.com/SideStore/SideStore/issues/1745)），官方还没修，暂时不用。
 
 签名过期时应用打不开，但通知照样会来：响铃的是 Bark，它来自 App Store。
