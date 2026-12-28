@@ -1,6 +1,5 @@
 // 登录，与自己的账户：姓名、生日、密码、受信任的令牌。账户在 Apollo 那里，这里直接和它说话。
 
-import AuthenticationServices
 import SwiftUI
 
 // MARK: - 登录
@@ -8,7 +7,6 @@ import SwiftUI
 struct Welcome: View {
     private enum Field { case email, password }
     @Environment(Argus.self) private var argus
-    @Environment(\.webAuthenticationSession) private var web
     @AppStorage("account.email") private var email = ""
     @State private var password = ""
     @State private var busy = false
@@ -52,7 +50,6 @@ struct Welcome: View {
                         .disabled(!ready)
                         Text(t("app.apollo")).font(.caption).foregroundStyle(.secondary)
                     }
-                    Button(t("app.other_ways")) { act { try await SignIn.go(web) } }.buttonStyle(.borderless).font(.subheadline).disabled(busy)
                 }
                 .padding(24)
                 .frame(maxWidth: 420)
@@ -66,19 +63,11 @@ struct Welcome: View {
 
     private func enter() {
         guard ready else { return }
-        focus = nil
-        act { try await SignIn.go(email: email.trimmingCharacters(in: .whitespaces), password: password) }
-    }
-
-    private func act(_ work: @escaping () async throws -> SignIn.Granted) {
-        guard !busy else { return }
-        (busy, failure) = (true, nil)
+        (focus, busy, failure) = (nil, true, nil)
         Task {
             defer { busy = false }
             do {
-                argus.enter(try await work())
-            } catch ASWebAuthenticationSessionError.canceledLogin {
-                // 自己关掉的，不必说
+                argus.enter(try await SignIn.go(email: email.trimmingCharacters(in: .whitespaces), password: password))
             } catch {
                 failure = refusal(error)
             }

@@ -68,7 +68,6 @@
 "app.make_command" = "生成安装命令";
 "app.manage" = "管理";
 "app.name_optional" = "名称";
-"app.other_ways" = "用通行密钥、Google 或 GitHub";
 "app.password" = "密码";
 "app.plan" = "套餐或备注";
 "app.region" = "地区代码";
@@ -78,7 +77,7 @@
 "app.too_many" = "试的次数太多了，过一刻钟再来。";
 "app.unlock" = "改动之前，确认是你本人。";
 "app.welcome" = "照看你的服务器与服务。";
-"app.wrong_password" = "邮箱或密码不对。用 Google 或 GitHub 注册、没设过密码的账户，请用下面的方式登录。";
+"app.wrong_password" = "邮箱或密码不对。用 Google 或 GitHub 注册、没设过密码的账户，请先到 Apollo 的账户页设一个。";
 
 "bell.bad" = "这不是 Bark 的网址，请回 Bark 重新复制。";
 "bell.failed" = "没有送到：{e}";

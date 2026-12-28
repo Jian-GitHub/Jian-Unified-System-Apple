@@ -53,6 +53,10 @@ jobs:
           xcodebuild build -project JUS.xcodeproj -scheme ArgusMac -configuration Release -destination 'generic/platform=macOS' \
             -derivedDataPath build -quiet ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
           mkdir disk && cp -R build/Build/Products/Release/Argus.app disk/ && ln -s /Applications disk/Applications
+          # Xcode 的签名带着调试权限，别的程序能附上来读内存里的钥匙；重签一次去掉它，并打开强化运行时
+          codesign --force --sign - --options runtime disk/Argus.app
+          codesign -d --entitlements - --verbose=2 disk/Argus.app 2>&1 | tee sign.txt
+          grep -q 'flags=.*runtime' sign.txt && ! grep -q get-task-allow sign.txt
           codesign --verify --deep --strict --verbose=2 disk/Argus.app && lipo -archs disk/Argus.app/Contents/MacOS/Argus && du -sh disk/Argus.app
           hdiutil create -volname Argus -srcfolder disk -format ULFO -quiet Argus.dmg && ls -l Argus.dmg
       - uses: actions/upload-artifact@v5

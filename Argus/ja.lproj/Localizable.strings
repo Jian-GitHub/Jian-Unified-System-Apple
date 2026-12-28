@@ -68,7 +68,6 @@
 "app.make_command" = "インストールコマンドを作成";
 "app.manage" = "管理";
 "app.name_optional" = "名前";
-"app.other_ways" = "パスキー、Google、GitHub を使う";
 "app.password" = "パスワード";
 "app.plan" = "プランまたはメモ";
 "app.region" = "地域コード";
@@ -78,7 +77,7 @@
 "app.too_many" = "試行回数が多すぎます。15 分ほど待ってからもう一度お試しください。";
 "app.unlock" = "変更する前に本人確認を行います。";
 "app.welcome" = "サーバーとサービスを見守ります。";
-"app.wrong_password" = "メールアドレスまたはパスワードが違います。Google や GitHub で登録し、パスワードを設定していない場合は、その方法でサインインしてください。";
+"app.wrong_password" = "メールアドレスまたはパスワードが違います。Google や GitHub で登録した場合は、先に Apollo のアカウントページでパスワードを設定してください。";
 
 "bell.bad" = "BarkのURLではありません。Barkからコピーし直してください。";
 "bell.failed" = "届きませんでした：{e}";

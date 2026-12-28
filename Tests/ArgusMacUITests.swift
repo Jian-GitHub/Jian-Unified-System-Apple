@@ -95,6 +95,7 @@ final class ArgusMacUITests: XCTestCase {
         let app = launch(key: "stale"), window = app.windows.firstMatch, secret = app.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 20))
         shoot("0-welcome", window)
+        XCTAssertEqual(window.scrollViews.firstMatch.buttons.count, 1, "登录页只有“登录”，没有去网页的路")
         let email = app.textFields.firstMatch
         hit(email)
         window.typeKey("a", modifierFlags: .command)

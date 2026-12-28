@@ -1,7 +1,6 @@
 // 与 Argus 后端的往来：数据形状、请求、登录、钥匙串。形状与网页那一份（Jian-Unified-System-Vue/argus/src/api.ts）一致，
 // 字段名由解码器从 net_in 换成 netIn。
 
-import AuthenticationServices
 import CryptoKit
 import LocalAuthentication
 import SwiftUI
@@ -325,8 +324,8 @@ struct Api {
 
 // MARK: - 登录
 
-/// 拿一次性的码与自己藏着的 verifier 换一把 90 天的钥匙。码从哪来有两条路：在应用里填邮箱与密码，
-/// 或在系统的登录窗口里用通行密钥、Google、GitHub。窗口那条路的码从 argus:// 回来，别的应用即使截到，没有 verifier 也换不了。
+/// 拿一次性的码与自己藏着的 verifier 换一把 90 天的钥匙。邮箱与密码填在应用自己的界面里，全程不打开网页。
+/// 通行密钥要付费的开发者账号，Google 与 GitHub 只能走浏览器，所以这里都没有。
 enum SignIn {
     struct Granted: Decodable {
         var token: String
@@ -352,20 +351,7 @@ enum SignIn {
             "redirect_uri": "https://argus.jianunifiedsystem.com/api/v1/auth/callback",
         ])
         let got: Code = try await Api.run(ask)
-        return try await claim("phone/sign-in", got.code, verifier)
-    }
-
-    static func go(_ web: WebAuthenticationSession) async throws -> Granted {
-        let (verifier, challenge) = secret()
-        let start = Api.request("auth/start", ["app": challenge]).url!
-        let back = try await web.authenticate(using: start, callbackURLScheme: "argus")
-        let items = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems
-        guard let code = items?.first(where: { $0.name == "code" })?.value else { throw ApiError.refused(403) }
-        return try await claim("phone/claim", code, verifier)
-    }
-
-    private static func claim(_ path: String, _ code: String, _ verifier: String) async throws -> Granted {
-        try await Api.run(Api.with(Api.request(path), "POST", ["code": code, "verifier": verifier, "name": Device.name, "model": Device.model]))
+        return try await Api.run(Api.with(Api.request("phone/sign-in"), "POST", ["code": got.code, "verifier": verifier, "name": Device.name, "model": Device.model]))
     }
 }
 

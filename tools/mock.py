@@ -180,7 +180,7 @@ class Mock(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.removeprefix("/api/v1/").removeprefix("/")
         if path.startswith(("sso/", "account/")):
             return self.account(path, body)
-        if path in ("phone/sign-in", "phone/claim"):
+        if path == "phone/sign-in":
             return self.say({"id": 1, "token": "demo", "edit": EDIT, "person": FILES["session"]})
         if not path.startswith(("phone", "phones")):
             # 网页带的是 CSRF，手机带的是改动钥匙

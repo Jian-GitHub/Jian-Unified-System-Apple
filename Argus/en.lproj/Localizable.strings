@@ -68,7 +68,6 @@
 "app.make_command" = "Create Install Command";
 "app.manage" = "Manage";
 "app.name_optional" = "Name";
-"app.other_ways" = "Use a passkey, Google or GitHub";
 "app.password" = "Password";
 "app.plan" = "Plan or note";
 "app.region" = "Region code";
@@ -78,7 +77,7 @@
 "app.too_many" = "Too many tries. Wait 15 minutes, then try again.";
 "app.unlock" = "Confirm it’s you before making changes.";
 "app.welcome" = "Keep an eye on your servers and services.";
-"app.wrong_password" = "That email or password isn’t right. If you signed up with Google or GitHub and never set a password, sign in that way.";
+"app.wrong_password" = "That email or password isn’t right. If you signed up with Google or GitHub, set a password on your Apollo account page first.";
 
 "bell.bad" = "That isn't a Bark URL. Copy it again from Bark.";
 "bell.failed" = "Not delivered: {e}";
