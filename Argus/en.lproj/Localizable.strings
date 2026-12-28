@@ -509,3 +509,5 @@
 "token.name_hint" = "Say what it's for, so you recognize it later.";
 "token.drop_body" = "Installs still using it will fail. Servers you've already added keep working.";
 "token.drop_shared" = "It also works in other apps, which will lose access right away. Servers you've already added keep working.";
+"token.copy" = "Copy token";
+"token.wrong" = "Wrong email or password. Try again.";

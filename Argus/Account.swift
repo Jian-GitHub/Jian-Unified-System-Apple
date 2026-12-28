@@ -267,7 +267,7 @@ private struct NewToken: View {
             done()
         } content: {
             if let made {
-                Command(text: made.value, secret: true)
+                Command(text: made.value, secret: true, copy: "token.copy")
                 Hint(t("token.once"))
             } else {
                 Field(t("form.name"), $name, hint: t("token.name_hint"))
@@ -300,11 +300,17 @@ private struct Proven<Content: View>: View {
     @ViewBuilder var content: Content
     @State private var password = ""
     @State private var known = true
+    @FocusState private var typing: Bool
 
     var body: some View {
         Sheet(title: title, icon: icon, save: save, red: red, ready: ready && (!asking || !password.isEmpty && email.contains("@")), finished: finished) {
             if asking {
-                do { argus.apollo = try await Apollo.open(email: email.trimmingCharacters(in: .whitespaces), password: password) } catch { throw Refusal(text: refusal(error)) }
+                do { argus.apollo = try await Apollo.open(email: email.trimmingCharacters(in: .whitespaces), password: password) } catch {
+                    // 按钮忙完、框重新能用了，光标才放得回去
+                    Task { try? await Task.sleep(for: .milliseconds(100)); typing = true }
+                    if case ApiError.signedOut = error { throw Refusal(text: t("token.wrong")) }
+                    throw Refusal(text: refusal(error))
+                }
             }
             guard let apollo = argus.apollo else { return try ask() }
             do {
@@ -321,7 +327,8 @@ private struct Proven<Content: View>: View {
                 Text(t("account.gate")).padding(.top, 6)
                 // 通常就是登录用的那个；没有存过，才要填
                 if !known { Field(t("app.email"), $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() }
-                Field(t("app.password"), $password, hint: known ? email : "", secret: true).textContentType(.password)
+                Field(t("app.password"), $password, hint: known ? email : "", secret: true).textContentType(.password).focused($typing)
+                    .onAppear { typing = known }
             }
         }
         .onAppear {

@@ -100,12 +100,11 @@ final class ArgusMacUITests: XCTestCase {
         if email.exists {
             hit(email)
             window.typeKey("a", modifierFlags: .command)
-            window.typeText("demo@example.com")
+            window.typeText("demo@example.com\t")
         }
-        hit(secret)
+        // 光标已经在密码框里，不必去点；点了系统会弹出自动填充，测试机上查一次要卡很久
         window.typeText("wrong\n")
         shoot("d-token-wrong", window)
-        hit(secret)
         window.typeKey("a", modifierFlags: .command)
         window.typeText("Correct-Horse-9\n")
         XCTAssert(secret.waitForNonExistence(timeout: 10))

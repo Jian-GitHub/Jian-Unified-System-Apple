@@ -22,6 +22,7 @@ struct Command: View {
     var text: String
     /// 里面有钥匙的，复制出去一会儿就从剪贴板里消失。
     var secret = false
+    var copy = "form.copy"
     @State private var copied = false
 
     var body: some View {
@@ -31,7 +32,7 @@ struct Command: View {
                 .padding(12)
                 .background(Color.quiet.opacity(0.12), in: .rect(cornerRadius: 12))
             HStack(spacing: 14) {
-                Button(t(copied ? "form.copied" : "form.copy"), systemImage: copied ? "checkmark" : "doc.on.doc") {
+                Button(t(copied ? "form.copied" : copy), systemImage: copied ? "checkmark" : "doc.on.doc") {
                     Device.copy(text, secret: secret)
                     copied = true
                 }
