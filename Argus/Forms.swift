@@ -1,4 +1,4 @@
-// 管理的列表，与服务、告警规则、通知渠道的表单。表单的外壳在 Manage.swift。
+// 管理的列表，与服务、告警规则、通知渠道的表单。弹窗的外壳与输入框在 Look.swift。
 
 import SwiftUI
 
@@ -178,10 +178,17 @@ private struct ServerChecks: View {
     @Binding var picked: [Int]
 
     var body: some View {
-        ForEach(argus.servers) { s in
-            Toggle(isOn: .init { picked.contains(s.id) } set: { on in
-                if on { picked.append(s.id) } else { picked.removeAll { $0 == s.id } }
-            }) { Text([Say.flag(s.region), s.name].filter { !$0.isEmpty }.joined(separator: " ")) }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: Room.wide ? 2 : 1), alignment: .leading, spacing: 2) {
+            ForEach(argus.servers) { s in
+                Toggle(isOn: .init { picked.contains(s.id) } set: { on in
+                    if on { picked.append(s.id) } else { picked.removeAll { $0 == s.id } }
+                }) {
+                    HStack(spacing: 7) {
+                        if !s.region.isEmpty { Flag(code: s.region) }
+                        Text(s.name).lineLimit(1)
+                    }
+                }
+            }
         }
     }
 }
@@ -196,7 +203,6 @@ struct ServiceForm: View {
         var servers: [Int] = []
     }
     @Environment(Argus.self) private var argus
-    @Environment(\.dismiss) private var dismiss
     private var service: Service?
     @State private var draft: Draft
     @State private var alias: String
@@ -214,7 +220,12 @@ struct ServiceForm: View {
     private var kinds: [String] { ["http", "tcp", "ping"] + (argus.person?.metrics == true || draft.kind == "metric" ? ["metric"] : []) }
 
     var body: some View {
-        Sheet(title: t(service == nil ? "settings.add_service" : "service.edit"), ready: !draft.name.isEmpty && !draft.target.isEmpty) {
+        Sheet(title: t(service == nil ? "settings.add_service" : "service.edit"), ready: !draft.name.isEmpty && !draft.target.isEmpty, remove: service.map { x in
+            .init(sure: t("service.confirm_remove")) {
+                try await argus.write("DELETE", "services/\(x.id)")
+                argus.paths[.services] = []
+            }
+        }) {
             try check()
             var d = draft
             d.target = d.target.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -227,40 +238,35 @@ struct ServiceForm: View {
                 try await argus.write("POST", "services", d)
             }
         } content: {
-            Section {
-                Labeled(t("form.name"), $draft.name)
-                Picker(t("service.f.kind"), selection: $draft.kind) { ForEach(kinds, id: \.self) { Text(t("service.kind.\($0)")).tag($0) } }
+            Pair(always: true) {
+                Field(t("form.name"), $draft.name)
+                Choice(t("service.f.kind"), $draft.kind, kinds.map { ($0, t("service.kind.\($0)")) })
             }
-            if let service {
-                Section { Labeled(t("alias.label"), $alias, service.original) } footer: { Text(t("alias.field_hint")) }
+            if service != nil { Field(t("alias.label"), $alias, hint: t("alias.field_hint")) }
+            Pair {
+                Field(t("service.f.target.\(draft.kind)"), $draft.target).keyboardType(draft.kind == "metric" ? .default : .URL)
+                if draft.kind == "http" { Field(t("service.f.expect"), $draft.expect) }
             }
-            Section(t("service.f.target.\(draft.kind)")) {
-                TextField(t("service.f.target.\(draft.kind)"), text: $draft.target, axis: .vertical).lineLimit(1...4)
-                    .keyboardType(draft.kind == "metric" ? .default : .URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                if draft.kind == "http" { TextField(t("service.f.expect"), text: $draft.expect).textInputAutocapitalization(.never).autocorrectionDisabled() }
-            }
-            if draft.kind != "metric" {
-                Section(t("service.seen_from")) {
-                    Toggle(t("service.panel"), isOn: $draft.panel)
-                    ServerChecks(picked: $draft.servers)
-                }
-            }
-            Section {
+            .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Pair(always: true) {
                 Whole(t("service.f.every"), $draft.everyS)
                 Whole(t("service.f.timeout"), $draft.timeoutS)
+            }
+            Pair(always: true) {
                 Whole(t("service.f.tolerance"), $draft.tolerance)
                 Whole(t("form.sort"), $draft.sort)
             }
-            Section {
+            if draft.kind != "metric" {
+                Heading(t("service.seen_from"))
+                VStack(spacing: 2) {
+                    Toggle(t("service.panel"), isOn: $draft.panel)
+                    ServerChecks(picked: $draft.servers)
+                }
+                Divider()
+            }
+            Pair {
                 Toggle(t("service.f.notify"), isOn: $draft.notify)
                 Toggle(t("service.f.paused"), isOn: $draft.paused)
-            }
-            if let service {
-                Delete(sure: t("service.confirm_remove")) {
-                    try await argus.write("DELETE", "services/\(service.id)")
-                    argus.paths[.services] = []
-                    dismiss()
-                }
             }
         }
     }
@@ -288,24 +294,26 @@ struct ServiceForm: View {
 
 struct RuleForm: View {
     @Environment(Argus.self) private var argus
-    @Environment(\.dismiss) private var dismiss
     private var old: Rule?
     @State private var rule: Rule
     @State private var some: Bool
+    @State private var above: String
 
     init(rule r: Rule?) {
         old = r
         _rule = State(initialValue: r ?? Rule())
         _some = State(initialValue: r?.servers.isEmpty == false)
+        _above = State(initialValue: Say.plain(r?.above ?? Rule().above))
     }
 
     private var percent: Bool { ["cpu", "memory", "disk"].contains(rule.metric) }
     private var holds: [Int] { Set([0, 30, 60, 120, 300, 600, 1800, 3600, rule.forS]).sorted() }
 
     var body: some View {
-        Sheet(title: t(old == nil ? "settings.add_rule" : "rule.edit")) {
+        Sheet(title: t(old == nil ? "settings.add_rule" : "rule.edit"), remove: old.map { x in .init { try await argus.write("DELETE", "rules/\(x.id)") } }) {
             var r = rule
-            if r.metric == "offline" { r.above = 0 }
+            guard let n = r.metric == "offline" ? 0 : Double(above.trimmingCharacters(in: .whitespaces).replacing(",", with: ".")) else { throw Refusal(text: t("form.number")) }
+            r.above = n
             if !some { r.servers = [] }
             guard r.metric == "offline" || r.above >= 0 && (!percent || (1...100).contains(r.above)) else {
                 throw Refusal(text: percent ? t("form.between", ["a": "1", "b": "100"]) : t("form.number"))
@@ -314,32 +322,19 @@ struct RuleForm: View {
             guard !some || !r.servers.isEmpty else { throw Refusal(text: t("rule.err.servers")) }
             try await argus.write(old == nil ? "POST" : "PUT", old.map { "rules/\($0.id)" } ?? "rules", r)
         } content: {
-            Section {
-                Picker(t("rule.f.metric"), selection: $rule.metric) { ForEach(Rule.metrics, id: \.self) { Text(t("rule.metric.\($0)")).tag($0) } }
+            Pair {
+                Choice(t("rule.f.metric"), $rule.metric, Rule.metrics.map { ($0, t("rule.metric.\($0)")) })
                 if rule.metric != "offline" {
                     let unit = t("rule.unit.\(rule.metric)").trimmingCharacters(in: .whitespaces)
-                    LabeledContent(t("rule.f.above", ["u": unit.isEmpty ? t("rule.no_unit") : unit])) {
-                        TextField("", value: $rule.above, format: .number).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                    }
-                }
-                Picker(t("rule.f.for"), selection: $rule.forS) {
-                    ForEach(holds, id: \.self) { Text($0 == 0 ? t("rule.at_once") : Say.span(Double($0), long: true)).tag($0) }
-                }
-            } footer: { if rule.metric == "load" { Text(t("rule.load_hint")) } }
-            Section {
-                Picker(t("rule.f.scope"), selection: $some) {
-                    Text(t("rule.scope.all")).tag(false)
-                    Text(t("rule.scope.some")).tag(true)
-                }
-                if some { ServerChecks(picked: $rule.servers) }
-            }
-            Section { Toggle(t("form.enabled"), isOn: $rule.enabled) }
-            if let old {
-                Delete(sure: old.title) {
-                    try await argus.write("DELETE", "rules/\(old.id)")
-                    dismiss()
+                    Field(t("rule.f.above", ["u": unit.isEmpty ? t("rule.no_unit") : unit]), $above, hint: rule.metric == "load" ? t("rule.load_hint") : "").keyboardType(.decimalPad)
                 }
             }
+            Pair(always: true) {
+                Choice(t("rule.f.for"), $rule.forS, holds.map { ($0, $0 == 0 ? t("rule.at_once") : Say.span(Double($0), long: true)) })
+                Choice(t("rule.f.scope"), $some, [(false, t("rule.scope.all")), (true, t("rule.scope.some"))])
+            }
+            if some { ServerChecks(picked: $rule.servers) }
+            Toggle(t("form.enabled"), isOn: $rule.enabled)
         }
     }
 }
@@ -355,12 +350,10 @@ struct ChannelForm: View {
         ("custom", "", "", #"{"title":"{title}","detail":"{detail}","time":"{time}"}"#),
     ]
     @Environment(Argus.self) private var argus
-    @Environment(\.dismiss) private var dismiss
     private var old: Channel?
     @State private var channel: Channel
     /// mail，或某个模板的名字；已有的 Webhook 一律当作自定义。
     @State private var kind: String
-    @State private var testing = false
     @State private var outcome: (text: String, bad: Bool)?
 
     init(channel c: Channel?) {
@@ -372,32 +365,23 @@ struct ChannelForm: View {
     private func label(_ k: String) -> String { Self.templates.first { $0.kind == k && !$0.name.isEmpty }?.name ?? t("channel.kind.\(k)") }
 
     var body: some View {
-        Sheet(title: t(old == nil ? "settings.add_channel" : "channel.edit"), ready: !channel.name.isEmpty) {
+        Sheet(title: t(old == nil ? "settings.add_channel" : "channel.edit"), ready: !channel.name.isEmpty,
+              remove: old.map { x in .init { try await argus.write("DELETE", "channels/\(x.id)") } },
+              side: old.map { x in .init(title: t("channel.test")) { await test(x) } }) {
             try await save()
         } content: {
-            Section {
-                if old == nil { Picker(t("channel.f.kind"), selection: $kind) { ForEach(["mail"] + Self.templates.map(\.kind), id: \.self) { Text(label($0)).tag($0) } } }
-                Labeled(t("form.name"), $channel.name)
-            } footer: { if kind == "mail" { Text(t("channel.mail_hint")) } }
-            if kind != "mail" {
-                Section(t("channel.f.url")) {
-                    TextField("https://", text: $channel.url, axis: .vertical).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                }
-                Section {
-                    TextField(t("channel.f.body"), text: $channel.body, axis: .vertical)
-                        .font(.system(.footnote, design: .monospaced)).lineLimit(3...10).textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { Text(t("channel.f.body")) } footer: { Text(t("channel.f.body_hint", ["list": "{title} {detail} {time}"])) }
+            Pair {
+                if old == nil { Choice(t("channel.f.kind"), $kind, (["mail"] + Self.templates.map(\.kind)).map { ($0, label($0)) }) }
+                Field(t("form.name"), $channel.name)
             }
-            Section { Toggle(t("form.enabled"), isOn: $channel.enabled) }
-            if let old {
-                Section {
-                    Button(t("channel.test"), action: test).frame(maxWidth: .infinity).disabled(testing)
-                } footer: { if let outcome { Text(outcome.text).foregroundStyle(outcome.bad ? Color.down : .secondary) } }
-                Delete(sure: old.name) {
-                    try await argus.write("DELETE", "channels/\(old.id)")
-                    dismiss()
-                }
+            if kind == "mail" {
+                Hint(t("channel.mail_hint"))
+            } else {
+                Field(t("channel.f.url"), $channel.url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Field(t("channel.f.body"), $channel.body, hint: t("channel.f.body_hint", ["list": "{title} {detail} {time}"]), lines: 4...10).textInputAutocapitalization(.never)
             }
+            Toggle(t("form.enabled"), isOn: $channel.enabled)
+            if let outcome { Text(outcome.text).font(.system(size: Room.type - 1)).foregroundStyle(outcome.bad ? Color.alarmText : .quiet) }
         }
         .onChange(of: kind) { was, now in
             // 名字还是上一种的默认名就跟着换；自己起的不动
@@ -422,19 +406,15 @@ struct ChannelForm: View {
     }
 
     /// 测的是屏幕上这一份，所以先存再发。
-    private func test() {
+    private func test(_ old: Channel) async {
         struct Outcome: Decodable { var ok: Bool; var error: String? }
-        guard let old else { return }
-        (testing, outcome) = (true, nil)
-        Task {
-            defer { testing = false }
-            do {
-                try await save()
-                let o: Outcome = try await argus.write("POST", "channels/\(old.id)/test")
-                outcome = o.ok ? (t(kind == "mail" ? "channel.test_mail" : "channel.test_ok"), false) : (t("channel.test_failed", ["e": o.error ?? ""]), true)
-            } catch {
-                outcome = told(error).map { ($0, true) }
-            }
+        outcome = nil
+        do {
+            try await save()
+            let o: Outcome = try await argus.write("POST", "channels/\(old.id)/test")
+            outcome = o.ok ? (t(kind == "mail" ? "channel.test_mail" : "channel.test_ok"), false) : (t("channel.test_failed", ["e": o.error ?? ""]), true)
+        } catch {
+            outcome = told(error).map { ($0, true) }
         }
     }
 }

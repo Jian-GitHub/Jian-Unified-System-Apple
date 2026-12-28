@@ -56,11 +56,11 @@ final class ArgusUITests: XCTestCase {
 
         go("traffic")
         try shoot("7-traffic")
-        app.segmentedControls.firstMatch.buttons.element(boundBy: 1).tap()
+        app.buttons["server.view.1"].tap()
         try shoot("7-traffic-orbit")
         app.buttons["apollo"].firstMatch.tap()
         try shoot("7-traffic-orbit-one")
-        app.segmentedControls.firstMatch.buttons.element(boundBy: 0).tap()
+        app.buttons["server.view.0"].tap()
         app.swipeUp()
         app.swipeUp()
         try shoot("8-traffic-lines")
@@ -82,17 +82,18 @@ final class ArgusUITests: XCTestCase {
         let app = launch()
         XCTAssert(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch.waitForExistence(timeout: 30))
         go("traffic")
-        XCTAssert(app.segmentedControls.firstMatch.waitForExistence(timeout: 10))
-        app.segmentedControls.firstMatch.buttons.element(boundBy: 2).tap()
+        XCTAssert(app.buttons["server.view.2"].waitForExistence(timeout: 10))
+        app.buttons["server.view.2"].tap()
         sleep(3)
         try shoot("7-traffic-globe")
         let middle = app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.6, dy: 0.5))
         middle.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: .init(dx: 0.2, dy: 0.5)))
         try shoot("7-traffic-globe-turned")
         app.swipeUp()
-        app.buttons.matching(NSPredicate(format: "label CONTAINS '21.4%'")).firstMatch.tap()
+        let land = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'land.'")).firstMatch
+        land.tap()
         try shoot("7-traffic-globe-land")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS '21.4%'")).firstMatch.tap()
+        land.tap()
         try shoot("7-traffic-globe-list")
         while !app.buttons["pager.next"].firstMatch.isHittable { app.swipeUp() }
         app.buttons["pager.next"].firstMatch.tap()
@@ -112,17 +113,17 @@ final class ArgusUITests: XCTestCase {
             row.tap()
         }
         func shut() {
-            app.navigationBars.buttons.firstMatch.tap()
+            app.buttons["close"].firstMatch.tap()
             app.navigationBars.buttons.firstMatch.tap()
         }
         open("servers")
         try shoot("d-servers")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tokyo Edge'")).firstMatch.tap()
         try shoot("d-servers-edit")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["close"].firstMatch.tap()
         app.buttons["add"].tap()
         try shoot("d-servers-add")
-        app.segmentedControls.firstMatch.buttons.element(boundBy: 1).tap()
+        app.buttons["add.way.1"].tap()
         try shoot("d-servers-add-ssh")
         shut()
         for what in ["services", "rules", "channels"] {
@@ -132,12 +133,29 @@ final class ArgusUITests: XCTestCase {
             shut()
         }
         open("account")
-        fill(app)
-        app.scrollViews.buttons.firstMatch.tap()
-        XCTAssert(app.staticTexts["demo@example.com"].waitForExistence(timeout: 10))
+        // 不设门：打开就能看，保存时才在原处确认一次密码
         try shoot("f-account")
-        app.scrollViews.buttons.firstMatch.tap()
+        app.buttons["account.name"].tap()
         try shoot("f-account-name")
+        app.buttons["save"].tap()
+        let secret = app.secureTextFields.firstMatch
+        XCTAssert(secret.waitForExistence(timeout: 5))
+        let email = app.textFields.element(boundBy: 3)
+        if email.exists {
+            email.tap()
+            email.typeText("demo@example.com")
+        }
+        secret.tap()
+        secret.typeText("Correct-Horse-9")
+        try shoot("f-account-proof")
+        app.buttons["save"].tap()
+        XCTAssert(secret.waitForNonExistence(timeout: 10))
+        try shoot("f-account-known")
+        for what in ["birthday", "password"] {
+            app.buttons["account.\(what)"].tap()
+            try shoot("f-account-\(what)")
+            app.buttons["close"].firstMatch.tap()
+        }
     }
 
     @MainActor

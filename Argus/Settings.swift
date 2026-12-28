@@ -33,20 +33,18 @@ struct SettingsView: View {
             }
             Block(t("settings.account")) {
                 go(.account, argus.person?.full ?? "", "person.crop.circle").accessibilityIdentifier("account").card(0)
-                Button(role: .destructive) { leaving = true } label: { Text(t("settings.sign_out")).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity) }.card(14)
+                Button(t("settings.sign_out")) { leaving = true }.buttonStyle(Boxed(red: true, wide: true))
             }
         }
         .page()
         .task { await load() }
-        .confirmationDialog(t("app.sign_out_sure"), isPresented: $leaving, titleVisibility: .visible) {
-            Button(t("settings.sign_out"), role: .destructive) { act { try await argus.leave() } }
-        }
+        .sheet(isPresented: $leaving) { SignOut() }
     }
 
     private func go(_ page: Page, _ title: String, _ icon: String) -> some View {
         NavigationLink(value: page) {
             HStack(spacing: 12) {
-                Image(systemName: icon).frame(width: 20).foregroundStyle(.secondary)
+                Image(systemName: icon).frame(width: 20).foregroundStyle(Color.quiet)
                 Text(title).font(.subheadline.weight(.medium))
                 Spacer()
                 Chevron()
@@ -63,8 +61,8 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Label(t("bell.on"), systemImage: "bell.badge.fill").font(.subheadline.weight(.medium))
                 HStack {
-                    Button(t("bell.test")) { act { try await test() } }.buttonStyle(.borderedProminent)
-                    Button(t("bell.off")) { act { try await register("") } }.buttonStyle(.bordered)
+                    Button(t("bell.test")) { act { try await test() } }.buttonStyle(Boxed(main: true))
+                    Button(t("bell.off")) { act { try await register("") } }.buttonStyle(Boxed())
                 }
             }
         } else {
@@ -74,8 +72,7 @@ struct SettingsView: View {
                 step(2) { Text(t("bell.step2")) }
                 step(3) { Text(t("bell.step3")) }
                 HStack {
-                    TextField("https://api.day.app/…", text: $address)
-                        .textFieldStyle(.roundedBorder)
+                    Field("https://api.day.app/…", $address)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onSubmit(save)
                     PasteButton(payloadType: String.self) { found in
@@ -87,9 +84,9 @@ struct SettingsView: View {
                     .labelStyle(.iconOnly)
                 }
                 if !address.isEmpty {
-                    Button(action: save) { Text(t("bell.turn_on")).frame(maxWidth: .infinity).padding(.vertical, 3) }.buttonStyle(.borderedProminent)
+                    Button(t("bell.turn_on"), action: save).buttonStyle(Boxed(main: true, wide: true))
                 }
-                Text(t("bell.privacy")).font(.caption).foregroundStyle(.secondary)
+                Text(t("bell.privacy")).font(.caption).foregroundStyle(Color.quiet)
             }
             .disabled(busy)
         }

@@ -44,6 +44,8 @@ final class ArgusMacUITests: XCTestCase {
         shoot("1-servers", window)
         window.typeKey("n", modifierFlags: .command)
         shoot("1-servers-add", window)
+        hit(window.buttons["add.way.1"])
+        shoot("1-servers-add-ssh", window)
         window.typeKey(.escape, modifierFlags: [])
         hit(card(app, "Tokyo Edge"))
         shoot("2-server", window)
@@ -54,11 +56,9 @@ final class ArgusMacUITests: XCTestCase {
         shoot("4-service", window)
         window.typeKey("3", modifierFlags: .command)
         shoot("5-traffic", window)
-        // 分段选择在 Mac 上是一组单选
-        let ways = window.radioGroups.firstMatch.radioButtons
-        hit(ways.element(boundBy: 1))
+        hit(window.buttons["server.view.1"])
         shoot("6-orbit", window)
-        hit(ways.element(boundBy: 2))
+        hit(window.buttons["server.view.2"])
         sleep(3)
         shoot("7-globe", window)
         let middle = window.coordinate(withNormalizedOffset: .init(dx: 0.7, dy: 0.5))
@@ -70,12 +70,48 @@ final class ArgusMacUITests: XCTestCase {
         for (i, name) in [(5, "9-rules"), (6, "9-channels"), (7, "9-account")] {
             hit(rows.element(boundBy: i))
             shoot(name, window)
+            guard i < 7 else { continue }
+            hit(window.buttons["add"])
+            shoot("\(name)-add", window)
+            window.typeKey(.escape, modifierFlags: [])
         }
         window.typeKey("1", modifierFlags: .command)
         window.coordinate(withNormalizedOffset: .init(dx: 0.999, dy: 0.999)).press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.4)))
         shoot("a-small", window)
         window.typeKey(",", modifierFlags: .command)
         shoot("b-settings", XCUIScreen.main)
+    }
+
+    /// 账户页不设门：打开就能看，保存时才在原处确认一次密码，之后不再问。
+    @MainActor
+    func testAccount() throws {
+        let app = launch(), window = app.windows.firstMatch
+        XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 30))
+        hit(window.outlines.firstMatch.cells.element(boundBy: 7))
+        hit(window.buttons["account.name"])
+        shoot("d-name", window)
+        hit(window.buttons["save"])
+        let secret = window.secureTextFields.firstMatch
+        XCTAssert(secret.waitForExistence(timeout: 5))
+        shoot("d-name-proof", window)
+        let email = window.textFields.element(boundBy: 3)
+        if email.exists {
+            hit(email)
+            window.typeText("demo@example.com")
+        }
+        hit(secret)
+        window.typeText("wrong\n")
+        shoot("d-name-wrong", window)
+        hit(secret)
+        window.typeKey("a", modifierFlags: .command)
+        window.typeText("Correct-Horse-9\n")
+        XCTAssert(secret.waitForNonExistence(timeout: 10))
+        shoot("d-account-known", window)
+        for what in ["birthday", "password", "sign-out"] {
+            hit(window.buttons["account.\(what)"])
+            shoot("d-\(what)", window)
+            window.typeKey(.escape, modifierFlags: [])
+        }
     }
 
     /// 窗口关了，菜单栏里还在。

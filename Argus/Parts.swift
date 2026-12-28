@@ -49,6 +49,14 @@ enum Say {
     }
     /// 容量按 1024 进位；整数不带多余的零。
     static func bytes(_ v: Double) -> String { scale(v, 1024).replacing(#/\.0+ /#, with: " ") }
+    /// 卡片上的规格：12G、7.6G、1.5T。
+    static func size(_ v: Double) -> String {
+        let g = v / 1_073_741_824
+        let (n, unit) = g >= 999.5 ? (g / 1024, "T") : (g, "G")
+        return (n >= 9.95 ? String(Int(n.rounded())) : plain(n)) + unit
+    }
+    /// 2C4T；不知道几个物理核心就只写线程。
+    static func cores(_ h: Host) -> String { (h.physical.map { $0 > 0 ? "\($0)C" : "" } ?? "") + "\(h.cores)T" }
     /// 速率按 1000 进位。
     static func speed(_ v: Double) -> String { scale(v, 1000) + "/s" }
     static func percent(_ v: Double, _ digits: Int = 1) -> String { v >= 100 ? "100%" : String(format: "%.\(digits)f%%", v) }
@@ -189,49 +197,13 @@ struct Dot: View {
     var body: some View { Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true) }
 }
 
-/// 页面的底色：几团很淡的光，卡片的玻璃才有东西可透。
-struct Backdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        GeometryReader { g in
-            let r = max(g.size.width, g.size.height)
-            let k = scheme == .dark ? 0.30 : 0.22
-            ZStack {
-                Color(0xF4F2F8, 0x0B0D14)
-                glow(0x7FB2FF, k, .init(x: 0.95, y: 0.12), r * 0.55)
-                glow(0xFFB59E, k, .init(x: 0.05, y: 0.45), r * 0.45)
-                glow(0xC9A8FF, k * 0.8, .init(x: 0.9, y: 0.85), r * 0.5)
-            }
-        }
-        .ignoresSafeArea()
-    }
-
-    private func glow(_ hex: UInt32, _ k: Double, _ at: UnitPoint, _ r: CGFloat) -> some View {
-        RadialGradient(colors: [Color(hex, hex).opacity(k), .clear], center: at, startRadius: 0, endRadius: r)
-    }
-}
-
 extension View {
-    /// 一块玻璃卡片；左上角的边亮一些，像有光斜着照过来。
-    func card(_ padding: CGFloat = 12) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Room.glass, in: shape)
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08), .white.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 0.75)
-            }
-            .contentShape(shape)
-    }
-
     /// 每一页都一样的外框：左右与系统的大标题对齐，断线时最上面说一声。
-    func page() -> some View { modifier(PageFrame()) }
+    func page(_ widest: CGFloat = Room.page) -> some View { modifier(PageFrame(widest: widest)) }
 }
 
 private struct PageFrame: ViewModifier {
+    var widest: CGFloat
     @Environment(Argus.self) private var argus
 
     func body(content: Content) -> some View {
@@ -242,11 +214,12 @@ private struct PageFrame: ViewModifier {
                 }
                 content
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: 1000)
+            .padding(.horizontal, Room.side)
+            .padding(.top, 8).padding(.bottom, Room.side)
+            .frame(maxWidth: widest)
             .frame(maxWidth: .infinity)
         }
+        .foregroundStyle(Color.ink)
         .background(Backdrop())
     }
 }
@@ -328,7 +301,7 @@ struct Pager: View {
                         Text(t("pager.shown", ["a": String(first), "b": String(min(total, first + size - 1)), "n": String(total)])).monospacedDigit()
                         Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
                     }
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.quiet)
                     .frame(minHeight: Room.tap)
                     .contentShape(Rectangle())
                 }
@@ -367,7 +340,7 @@ struct Facts: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .topLeading)], alignment: .leading, spacing: 12) {
             ForEach(facts, id: \.0) { k, v in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(k).font(.caption).foregroundStyle(.secondary)
+                    Text(k).font(.caption).foregroundStyle(Color.quiet)
                     Text(v).font(.subheadline.weight(.medium)).textSelection(.enabled)
                 }
                 .accessibilityElement(children: .combine)
@@ -388,7 +361,7 @@ struct Tile: View {
     var body: some View {
         Button(action: tap) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.caption).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8)
                 HStack(spacing: 7) {
                     Dot(color: color)
                     Text(n, format: .number).font(.title3.weight(.semibold)).monospacedDigit()
@@ -396,7 +369,7 @@ struct Tile: View {
                 .frame(minHeight: 28)
             }
             .card()
-            .overlay { if chosen { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 1.5) } }
+            .overlay { if chosen { RoundedRectangle(cornerRadius: Room.round, style: .continuous).strokeBorder(Color.main, lineWidth: 1.5) } }
         }
         .pressable()
         .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -457,6 +430,7 @@ struct Line: Identifiable {
 }
 
 /// 一张曲线卡：左上是名字，右上是此刻的值；按住曲线，读那一刻的数。
+/// 每一块的位置都先留好：没有说明、没有数据、正在读数时，卡片都一样大，曲线也从同一处起。
 struct Curve: View {
     var title: String
     var now = ""
@@ -495,23 +469,23 @@ struct Curve: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 12)
-                if let picked {
-                    Text(time(picked)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                } else {
-                    VStack(alignment: .trailing, spacing: 1) {
-                        Text(now).font(.subheadline.weight(.semibold)).monospacedDigit()
-                        if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
-                    }
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(now.isEmpty ? " " : now).font(.subheadline.weight(.semibold))
+                    Text(sub.isEmpty ? " " : sub).font(.caption).foregroundStyle(Color.quiet)
                 }
+                .opacity(picked == nil ? 1 : 0)
+                .overlay(alignment: .topTrailing) { if let picked { Text(time(picked)).font(.subheadline).foregroundStyle(Color.quiet).fixedSize() } }
+                .monospacedDigit().lineLimit(1)
             }
-            if lines.allSatisfy({ $0.points.isEmpty }) {
-                Text(t("server.no_history")).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 130)
-            } else {
-                chart.frame(height: 140)
-                if Room.legend || lines.count > 1 || picked != nil { legend }
+            Group {
+                if lines.allSatisfy({ $0.points.isEmpty }) {
+                    Text(t("server.no_history")).font(.footnote).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else { chart }
             }
+            .frame(height: 140)
+            legend
         }
         .card(14)
         .accessibilityElement(children: .combine)
@@ -550,7 +524,7 @@ struct Curve: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: [0, most / 2, most]) { v in
                 AxisGridLine()
-                AxisValueLabel { if let n = v.as(Double.self) { Text(say(n)) } }
+                AxisValueLabel { if let n = v.as(Double.self) { Text(say(n)).lineLimit(1).minimumScaleFactor(0.75).frame(width: 56, alignment: .leading) } }
             }
         }
         #if os(iOS)
@@ -568,17 +542,24 @@ struct Curve: View {
         .chartLegend(.hidden)
     }
 
+    /// 只占一行，多了横着滑；数值的位置先按最长的刻度留好，读数时谁也不挪。
     private var legend: some View {
-        FlowLayout(spacing: 12) {
-            ForEach(lines) { l in
-                HStack(spacing: 5) {
-                    Capsule().fill(l.color).frame(width: 12, height: 3)
-                    Text(l.name).foregroundStyle(.secondary)
-                    if let picked { Text(value(l, picked.timeIntervalSince1970).map(say) ?? "—").fontWeight(.medium).monospacedDigit() }
+        let widest = [0, most / 2, most].map(say).max { $0.count < $1.count } ?? ""
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(lines) { l in
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 2).fill(l.color).frame(width: 8, height: 8)
+                        Text(l.name).foregroundStyle(Color.quiet)
+                        Text(widest).fontWeight(.medium).hidden().overlay(alignment: .leading) {
+                            if let picked { Text(value(l, picked.timeIntervalSince1970).map(say) ?? "—").fontWeight(.medium).fixedSize() }
+                        }
+                    }
                 }
-                .font(.caption)
             }
+            .font(.caption).monospacedDigit().lineLimit(1)
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 }
 

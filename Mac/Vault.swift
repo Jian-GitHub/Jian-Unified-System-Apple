@@ -1,6 +1,6 @@
 // 两把钥匙在 Mac 上放哪：由安全隔区加密，存成应用资料夹里的两个文件。
 // 不用钥匙串，因为没有付费证书的应用每次更新签名都会变，钥匙串会当它是另一个应用，一遍遍问登录密码。
-// 加密用的私钥出不了这块芯片，文件拷到别的机器上打不开；改动的那把，芯片每次都要先验过指纹或密码。
+// 加密用的私钥出不了这块芯片，文件拷到别的机器上打不开。改东西时不另外问指纹或密码：Mac 解锁着，就当是本人。
 
 import CryptoKit
 import LocalAuthentication
@@ -14,15 +14,27 @@ enum Keychain {
         set { keep(newValue, "key", .privateKeyUsage) }
     }
 
-    static func keep(edit: String?) { keep(edit, "edit", [.privateKeyUsage, .userPresence]) }
+    static func keep(edit: String?) {
+        keep(nil, "edit", .privateKeyUsage)
+        keep(edit, "change", .privateKeyUsage)
+    }
 
-    /// 会弹出指纹的询问并等人，所以不在主线程上做。
+    /// 旧版存的那把（edit）开一次要过指纹或密码；过了就换成不问的存法，以后不再弹。等人的事不在主线程上做。
     @concurrent
     nonisolated static func edit(why: String) async throws -> String {
         let hand = LAContext()
         hand.localizedReason = why
         do {
-            return try open("edit", hand)
+            return try open("change", hand)
+        } catch let e as CocoaError where e.code == .fileReadNoSuchFile {
+            // 往下试旧的那把
+        } catch {
+            throw ApiError.locked
+        }
+        do {
+            let key = try open("edit", hand)
+            await MainActor.run { keep(edit: key) }
+            return key
         } catch let e as CocoaError where e.code == .fileReadNoSuchFile {
             throw ApiError.locked
         } catch {

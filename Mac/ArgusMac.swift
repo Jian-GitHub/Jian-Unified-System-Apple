@@ -101,7 +101,7 @@ struct Main: View {
 
     var body: some View {
         if argus.api == nil {
-            Welcome().toolbar(removing: .title)
+            Welcome().toolbar(removing: .title).tint(Color.azure)
         } else {
             NavigationSplitView {
                 List(selection: .init { Optional(argus.section) } set: { if let to = $0 { argus.section = to } }) {
@@ -122,6 +122,7 @@ struct Main: View {
                 // 换一个一级页面就是换一叠，不把上一叠的样子带过来
                 .id(argus.section)
             }
+            .tint(Color.azure)
         }
     }
 
@@ -252,8 +253,8 @@ struct Preferences: View {
     @State private var leaving = false
 
     var body: some View {
-        Form {
-            Section {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
                 Toggle(t("mac.at_login"), isOn: .init { atLogin } set: { on in
                     do {
                         if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -261,37 +262,41 @@ struct Preferences: View {
                     } catch { message = error.localizedDescription }
                     atLogin = SMAppService.mainApp.status == .enabled
                 })
-                Toggle(t("mac.notify"), isOn: $notify)
-                if denied {
-                    LabeledContent(t("mac.denied")) {
-                        Button(t("mac.open_system")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) }
+                HStack {
+                    Toggle(t("mac.notify"), isOn: $notify)
+                    if denied {
+                        Button(t("mac.open_system")) { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!) }.buttonStyle(Boxed())
+                    } else if notify {
+                        Button(t("mac.try")) { Task { await Watch.say("Argus", t("mac.tried"), "argus://incidents", id: "test") } }.buttonStyle(Boxed())
                     }
-                } else if notify {
-                    LabeledContent(t("mac.try")) { Button(t("bell.test")) { Task { await Watch.say("Argus", t("mac.tried"), "argus://incidents", id: "test") } } }
                 }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t("mac.hint"))
-                    if let message { Text(message).foregroundStyle(Color.down) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minHeight: Room.button)
+                if denied { Text(t("mac.denied")).font(.system(size: Room.small)).foregroundStyle(Color.alarmText) }
             }
+            .card(16)
+            Hint(t("mac.hint"))
+            if let message { Text(message).font(.system(size: Room.small)).foregroundStyle(Color.alarmText) }
             if argus.api != nil {
-                Section(t("settings.account")) {
-                    LabeledContent(argus.person?.full ?? "") { Button(t("settings.sign_out")) { leaving = true } }
+                HStack {
+                    Text(argus.person?.full ?? "").fontWeight(.medium)
+                    Spacer()
+                    Button(t("settings.sign_out")) { leaving = true }.buttonStyle(Boxed(red: true))
                 }
+                .card(16)
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 460)
+        .toggleStyle(Tick())
+        .foregroundStyle(Color.ink)
+        .padding(24)
+        .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+        .background(Backdrop())
+        .tint(Color.azure)
         .navigationTitle(t("nav.settings"))
+        .sheet(isPresented: $leaving) { SignOut() }
         .task { await look() }
         // 去系统设置里改完回来
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await look() } }
-        .confirmationDialog(t("app.sign_out_sure"), isPresented: $leaving, titleVisibility: .visible) {
-            Button(t("settings.sign_out"), role: .destructive) { Task { do { try await argus.leave() } catch { message = explain(error) } } }
-        }
     }
 
     private func look() async {

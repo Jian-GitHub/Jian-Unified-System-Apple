@@ -13,11 +13,7 @@ struct SpanPicker: View {
     @Binding var span: FlowSpan
     var all = FlowSpan.flow
     var body: some View {
-        Picker(t("range.label"), selection: $span) {
-            ForEach(all, id: \.self) { Text(t("traffic.span.\($0.rawValue)")).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        Segmented(name: "range.label", value: $span, all: all.map { ($0, t("traffic.span.\($0.rawValue)")) })
     }
 }
 
@@ -81,12 +77,9 @@ struct TrafficView: View {
             if let flow, !flow.configured {
                 Blank(title: t("traffic.off_title"), text: t("traffic.off_body"), icon: "point.3.connected.trianglepath.dotted")
             } else {
-                Room.bars {
-                    Picker(t("server.view"), selection: Bindable(look).view) {
-                        ForEach(FlowLook.View.allCases, id: \.self) { Text(t("traffic.view.\($0.rawValue)")).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-        .labelsHidden()
+                Bars {
+                    Segmented(name: "server.view", value: Bindable(look).view, all: FlowLook.View.allCases.map { ($0, t("traffic.view.\($0.rawValue)")) })
+                } b: {
                     SpanPicker(span: $span, all: look.view == .globe ? FlowSpan.allCases : FlowSpan.flow)
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(Color.down).card() }
@@ -135,7 +128,7 @@ struct TrafficView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 if look.filtered {
-                    Button { look.picked = [:] } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).padding(9).background(Room.glass, in: Circle()) }
+                    Button { look.picked = [:] } label: { Image(systemName: "xmark").font(.footnote.weight(.semibold)).padding(9).glass(Circle()) }
                         .buttonStyle(.plain).accessibilityLabel(t("traffic.clear"))
                 }
                 ForEach(look.view == .globe ? FlowPick.nodes : FlowPick.allCases) { k in
@@ -145,9 +138,9 @@ struct TrafficView: View {
                     if all.count > 1 || !on.isEmpty { chip(k, all, on, flow) }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Room.side).padding(.vertical, 1)
         }
-        .padding(.horizontal, -16)
+        .padding(.horizontal, -Room.side)
     }
 
     private func chip(_ k: FlowPick, _ all: [String], _ on: Set<String>, _ flow: Flow) -> some View {
@@ -164,10 +157,10 @@ struct TrafficView: View {
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
             }
             .font(.subheadline)
-            .foregroundStyle(on.isEmpty ? Color.primary : .accentColor)
+            .foregroundStyle(on.isEmpty ? Color.ink : .azure)
             .padding(.horizontal, 13).padding(.vertical, 8)
-            .background(Room.glass, in: Capsule())
-            .overlay { Capsule().strokeBorder(on.isEmpty ? Color.primary.opacity(0.1) : .accentColor.opacity(0.6), lineWidth: 1) }
+            .glass(Capsule())
+            .overlay { if !on.isEmpty { Capsule().strokeBorder(Color.main, lineWidth: 1) } }
         }
         .bareMenu()
         .menuActionDismissBehavior(.disabled)

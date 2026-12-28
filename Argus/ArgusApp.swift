@@ -30,6 +30,8 @@ final class Argus {
     /// 改动的钥匙，过一次面容之后在内存里留几分钟。
     private var unlocked: (key: String, until: Date)?
     private var heardAt = Date.now
+    /// 账户的会话，确认过一次密码换来的，一小时有效。只在内存里，退出登录就清掉。
+    var apollo: Apollo?
     private var listening: Task<Void, Never>?
 
     init() {
@@ -104,6 +106,8 @@ final class Argus {
 
     private func forget(expired: Bool) {
         sleep()
+        apollo = nil
+        Profile.kept = nil
         Keychain.key = nil
         Keychain.keep(edit: nil)
         (api, person, snap, stale, paths, section, unlocked) = (nil, nil, nil, false, [:], .servers, nil)
@@ -194,7 +198,7 @@ struct Root: View {
 
     var body: some View {
         if argus.api == nil {
-            Welcome()
+            Welcome().tint(Color.azure)
         } else {
             @Bindable var argus = argus
             TabView(selection: $argus.section) {
@@ -205,6 +209,7 @@ struct Root: View {
                     .badge(argus.snap?.openIncidents ?? 0)
                 tab(.settings, "nav.settings", "gearshape") { SettingsView() }
             }
+            .tint(Color.azure)
         }
     }
 

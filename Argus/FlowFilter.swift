@@ -18,6 +18,8 @@ final class FlowLook {
     var depth = 1
     /// 地球上选中的国家。
     var land: String?
+    /// 来处的列表里点开了的国家。
+    var open: Set<String> = []
 
     var filtered: Bool { picked.values.contains { !$0.isEmpty } }
 }

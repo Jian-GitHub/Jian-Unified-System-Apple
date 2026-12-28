@@ -1,4 +1,4 @@
-// 地球：请求从哪里来。陆地是一格格的点，来过的国家点得更亮；圆点是城市，越大来得越多；弧线从城市飞向接待它的机器。
+// 地球：请求从哪里来。陆地是一格格的点，来过的国家点得更亮；蓝点是城市，越大来得越多；绿点是自己的机器；弧线从城市飞向接待它的机器。
 // 与网页那一份（src/components/Globe.vue、OriginPanel.vue）同一套数据与画法。陆地的点出自 Natural Earth（公有领域），见 land.txt。
 
 import SwiftUI
@@ -33,11 +33,25 @@ struct Origin: Identifiable, Equatable {
 
     var known: Bool { id > 0 }
     var title: String { !known ? t("traffic.globe.\(lost)") : city.isEmpty ? Say.region(land) : city }
-    var under: String {
-        guard known else { return t("traffic.globe.\(lost)_why") }
-        return ([city.isEmpty ? t("traffic.globe.no_city") : Say.region(land)] + to.sorted()).joined(separator: " · ")
-    }
+    var under: String { known ? to.sorted().joined(separator: " · ") : t("traffic.globe.\(lost)_why") }
     private var lost: String { id == -1 ? "inside" : id == -2 ? "relayed" : "nowhere" }
+
+    /// 每国一行，下面是它的城市；查不到城市的几处并成一条，加起来正好是这一国的数。
+    static func lands(_ rows: [Origin]) -> [(land: Origin, cities: [Origin])] {
+        Dictionary(grouping: rows.filter(\.known), by: \.land).map { code, all in
+            func add(_ all: [Origin]) -> Origin {
+                all.dropFirst().reduce(into: all[0]) { a, b in
+                    (a.n, a.bad) = (a.n + b.n, a.bad + b.bad)
+                    a.to.formUnion(b.to)
+                }
+            }
+            let (dark, lit) = (all.filter { $0.city.isEmpty }, all.filter { !$0.city.isEmpty })
+            var whole = add(all)
+            whole.city = ""
+            return (whole, (lit + (dark.isEmpty ? [] : [add(dark)])).sorted { ($1.n, $0.id) < ($0.n, $1.id) })
+        }
+        .sorted { ($1.land.n, $0.land.land) < ($0.land.n, $1.land.land) }
+    }
 
     static func sum(_ o: Origins, _ picked: [FlowPick: Set<String>]) -> [Origin] {
         let keep = o.nodes.map { Sift.matches($0, picked) }
@@ -310,18 +324,15 @@ struct Globe: View {
             let v = spin.turn(Way(lat: h.lat, lon: h.lon))
             guard v.z > 0.03 else { continue }
             let p = xy(v)
-            var mark = Path()
-            mark.addLines([.init(x: p.x, y: p.y - 6), .init(x: p.x + 6, y: p.y), .init(x: p.x, y: p.y + 6), .init(x: p.x - 6, y: p.y)])
-            mark.closeSubpath()
-            g.fill(mark, with: .color(.series[1]))
-            g.stroke(mark, with: .color(page), lineWidth: 1.5)
+            g.fill(disk(p, 5), with: .color(.up))
+            g.stroke(disk(p, 5), with: .color(page), lineWidth: 1.5)
             write(h.name, .init(x: p.x, y: p.y - 14), .semibold)
         }
         for (p, s, x) in spots.prefix(land == nil ? 5 : 10) { write(x.title, .init(x: p.x, y: p.y + s + 9), .medium) }
     }
 }
 
-// MARK: - 地球连着排名与明细
+// MARK: - 地球连着列表
 
 struct OriginView: View {
     var origins: Origins
@@ -331,92 +342,147 @@ struct OriginView: View {
     var body: some View {
         let look = argus.look
         let rows = Origin.sum(origins, look.picked)
-        let lands = Dictionary(grouping: rows.filter(\.known), by: \.land).map { (land: $0.key, n: $0.value.reduce(0) { $0 + $1.n }) }.sorted { ($1.n, $0.land) < ($0.n, $1.land) }
+        let lands = Origin.lands(rows)
         // 换了条件，选着的国家可能不在了
-        let land = look.land.flatMap { l in lands.contains { $0.land == l } ? l : nil }
+        let land = look.land.flatMap { l in lands.contains { $0.land.land == l } ? l : nil }
         if let why = origins.cloudflare?.problem {
-            Text([t("cloudflare.problem.\(why)"), why == "unreachable" ? "" : t("app.on_web")].filter { !$0.isEmpty }.joined(separator: " ")).font(.footnote).foregroundStyle(Color.down).card()
+            Text([t("cloudflare.problem.\(why)"), why == "unreachable" ? "" : t("app.on_web")].filter { !$0.isEmpty }.joined(separator: " ")).font(.footnote).foregroundStyle(Color.alarmText).card()
         }
         if !origins.configured || rows.isEmpty {
-            Text(t(origins.configured ? "traffic.globe.none" : "traffic.globe.off")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120).card()
+            Text(t(origins.configured ? "traffic.globe.none" : "traffic.globe.off")).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, minHeight: 120).card()
         } else {
             let total = rows.reduce(0) { $0 + $1.n }
             VStack(spacing: 0) {
-                Globe(rows: rows, homes: origins.homes, land: .init { land } set: { look.land = $0 })
+                Globe(rows: rows, homes: origins.homes, land: .init { land } set: { x in
+                    look.land = x
+                    if let x { look.open.insert(x) }
+                })
                 Divider()
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(total, format: .number).font(.title.weight(.semibold)).monospacedDigit()
-                        Text(t("traffic.globe.sum", ["m": String(lands.count)])).font(.caption).foregroundStyle(.secondary)
+                FlowLayout(spacing: 14) {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Text(total, format: .number).font(.title2.weight(.semibold)).monospacedDigit()
+                        Text(t("traffic.globe.sum", ["m": String(lands.count)])).font(.caption).foregroundStyle(Color.quiet)
                     }
                     .accessibilityElement(children: .combine)
-                    ForEach(top(lands, land), id: \.land) { x in rank(x.land, x.n, total, lands[0].n, on: x.land == land) }
-                    FlowLayout(spacing: 14) {
-                        key(Circle(), .series[0], "traffic.globe.key_from")
-                        if !origins.homes.isEmpty { key(Rectangle().rotation(.degrees(45)), .series[1], "traffic.globe.key_home") }
+                    HStack(spacing: 14) {
+                        key(.series[0], "traffic.globe.key_from")
+                        if !origins.homes.isEmpty { key(.up, "traffic.globe.key_home") }
                     }
+                    .padding(.top, 9)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
             }
             .card(0)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Room.round, style: .continuous))
 
-            Block(title: land.map(Say.region) ?? t("traffic.globe.places")) {
-                if land != nil { Button(t("traffic.globe.all")) { look.land = nil }.font(.subheadline) }
-            } content: {
-                Rows(items: land == nil ? rows : rows.filter { $0.land == land }) { x in row(x, total) }
-                    .id("\(land ?? "")\(span.rawValue)\(look.picked)")
+            Block(t("traffic.globe.places")) {
+                LandRows(lands: lands, lost: rows.filter { !$0.known }, total: total, land: land).id("\(span.rawValue)\(look.picked)")
                 Text([t("traffic.globe.about"), origins.cloudflare != nil ? t("traffic.globe.estimate") : "", origins.partial ? t("traffic.globe.partial") : ""].filter { !$0.isEmpty }.joined(separator: " "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Color.quiet)
             }
         }
     }
 
-    /// 前六名；选着的那个若在后面，也列出来。
-    private func top(_ all: [(land: String, n: Int)], _ on: String?) -> [(land: String, n: Int)] {
-        all.enumerated().filter { $0.offset < 6 || $0.element.land == on }.map(\.element)
+    private func key(_ color: Color, _ name: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(t(name)).font(.caption).foregroundStyle(Color.quiet)
+        }
+    }
+}
+
+/// 国家一行，点开在原处接着列它的城市；可以同时开着几个。说不出国家的那几类排在每一页的最后。
+private struct LandRows: View {
+    var lands: [(land: Origin, cities: [Origin])]
+    var lost: [Origin]
+    var total: Int
+    var land: String?
+    @Environment(Argus.self) private var argus
+    @Environment(\.accessibilityReduceMotion) private var still
+    @AppStorage(Pager.key) private var size = 20
+    @State private var page = 1
+    /// 名字从这里起头；城市与分隔线都和它对齐。
+    private static let edge: CGFloat = 66
+
+    var body: some View {
+        let at = min(page, max(1, (lands.count + size - 1) / size))
+        let shown = Array(lands.dropFirst((at - 1) * size).prefix(size))
+        VStack(spacing: 8) {
+            VStack(spacing: 0) {
+                ForEach(shown, id: \.land.land) { x in
+                    if x.land.land != shown.first?.land.land { line }
+                    whole(x.land, deep: deep(x))
+                    if deep(x), argus.look.open.contains(x.land.land) {
+                        VStack(spacing: 0) {
+                            ForEach(x.cities) { c in
+                                line
+                                row(c.city.isEmpty ? t("traffic.globe.no_city") : c.city, c, small: true)
+                            }
+                        }
+                        .background(Color.quiet.opacity(0.06))
+                        .transition(.opacity)
+                    }
+                }
+                ForEach(lost) { x in
+                    if !shown.isEmpty || x.id != lost.first?.id { line }
+                    row(x.title, x)
+                }
+            }
+            .card(0)
+            .clipShape(RoundedRectangle(cornerRadius: Room.round, style: .continuous))
+            Pager(total: lands.count, page: .init { at } set: { page = $0 })
+        }
+        // 在地球上点的，列表翻到它那一页
+        .onChange(of: land) { _, land in
+            if let i = lands.firstIndex(where: { $0.land.land == land }) { page = i / size + 1 }
+        }
     }
 
-    private func rank(_ land: String, _ n: Int, _ total: Int, _ most: Int, on: Bool) -> some View {
-        Button { argus.look.land = on ? nil : land } label: {
-            VStack(spacing: 5) {
-                HStack(spacing: 8) {
-                    Flag(code: land).accessibilityHidden(true)
-                    Text(Say.region(land)).fontWeight(on ? .semibold : .regular)
-                    Spacer(minLength: 8)
-                    Text(Say.errors(Double(n) / Double(total))).foregroundStyle(.secondary).monospacedDigit()
-                }
-                .font(.subheadline)
-                GeometryReader { g in Capsule().fill(Color.series[0].opacity(on ? 1 : 0.55)).frame(width: max(3, g.size.width * Double(n) / Double(most))) }.frame(height: 3)
+    private var line: some View { Divider().padding(.leading, Self.edge) }
+    private func deep(_ x: (land: Origin, cities: [Origin])) -> Bool { x.cities.contains { !$0.city.isEmpty } }
+
+    private func whole(_ x: Origin, deep: Bool) -> some View {
+        let look = argus.look, on = deep ? look.open.contains(x.land) : land == x.land
+        return Button {
+            withAnimation(still ? nil : .snappy(duration: 0.25)) {
+                if on { look.open.remove(x.land) } else if deep { look.open.insert(x.land) }
             }
-            .contentShape(Rectangle().inset(by: -6))
+            if !on { look.land = x.land } else if look.land == x.land { look.land = nil }
+        } label: {
+            row(Say.region(x.land), x)
+                .overlay(alignment: .leading) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.quiet)
+                            .rotationEffect(.degrees(on ? 90 : 0)).opacity(deep ? 1 : 0).frame(width: 14)
+                        Flag(code: x.land).frame(width: 22)
+                    }
+                    .padding(.leading, 12).accessibilityHidden(true)
+                }
+                .background(Color.main.opacity(land == x.land ? 0.1 : 0))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(deep ? t(on ? "app.unfolded" : "app.folded") : "")
+        .accessibilityIdentifier("land.\(x.land)")
     }
 
-    private func key(_ shape: some Shape, _ color: Color, _ name: String) -> some View {
-        HStack(spacing: 6) {
-            shape.fill(color).frame(width: 8, height: 8)
-            Text(t(name)).font(.caption).foregroundStyle(.secondary)
-        }
-    }
-
-    private func row(_ x: Origin, _ total: Int) -> some View {
+    private func row(_ title: String, _ x: Origin, small: Bool = false) -> some View {
         HStack(spacing: 10) {
-            Group { if x.known { Flag(code: x.land) } else { Text(verbatim: "·") } }.frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(x.title).font(.subheadline.weight(.medium))
-                Text(x.under).font(.caption).foregroundStyle(.secondary)
+                Text(title).font(.subheadline.weight(small ? .regular : .medium)).multilineTextAlignment(.leading)
+                Text(x.under).font(.caption).foregroundStyle(Color.quiet).lineLimit(x.known ? 1 : 2).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(t("traffic.globe.times", ["n": x.n.formatted()])).font(.subheadline.weight(.semibold))
+                Text(t("traffic.globe.times", ["n": x.n.formatted()])).font(.subheadline.weight(small ? .medium : .semibold))
                 Text([Say.errors(Double(x.n) / Double(total)), x.bad > 0 ? t("traffic.globe.bad", ["v": Say.errors(Double(x.bad) / Double(x.n))]) : ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Color.quiet)
             }
-            .monospacedDigit()
+            .monospacedDigit().lineLimit(1).fixedSize()
         }
+        .padding(.leading, Self.edge).padding(.trailing, 14).padding(.vertical, small ? 8 : 11)
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
     }
 }

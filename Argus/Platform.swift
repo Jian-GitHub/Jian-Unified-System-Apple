@@ -30,12 +30,16 @@ extension Color {
 
 /// 卡片一行放几张、点得到的地方多高、图最高多少。
 enum Room {
-    static let card: CGFloat = 158, tap: CGFloat = 44, graph: CGFloat = 460, globe: CGFloat = 340
-    /// 几排选择叠着放还是并着放。
-    static let bars = AnyLayout(VStackLayout(spacing: 10))
-    static let glass = AnyShapeStyle(.regularMaterial)
-    /// 只有一条线的图，平时也留着图例。
-    static let legend = false
+    static let card: CGFloat = 158, service: CGFloat = 158, tap: CGFloat = 44, graph: CGFloat = 460, globe: CGFloat = 340
+    static let wide = false
+    /// 页面最宽多少、两边留多少，卡片的圆角与内边距。
+    static let page: CGFloat = 1000, side: CGFloat = 16, round: CGFloat = 16, pad: CGFloat = 12
+    /// 弹窗里的尺寸：框与按钮的高、框里与弹窗两边的留白。
+    static let field: CGFloat = 54, button: CGFloat = 44, inset: CGFloat = 14, gutter: CGFloat = 20, close: CGFloat = 44, segment: CGFloat = 4
+    /// 字号跟着系统的大小走。
+    static var type: CGFloat { UIFontMetrics.default.scaledValue(for: 16) }
+    static var small: CGFloat { UIFontMetrics.default.scaledValue(for: 12) }
+    static var title: CGFloat { UIFontMetrics.default.scaledValue(for: 19) }
 }
 
 extension View {
@@ -43,9 +47,8 @@ extension View {
     func pressable() -> some View { buttonStyle(.plain) }
     /// 菜单的样子由标签自己画。
     func bareMenu() -> some View { self }
-    /// 弹出来的表单有多大。
-    func sheetSize() -> some View { self }
-    func wheelDate() -> some View { datePickerStyle(.wheel) }
+    /// 弹窗有多大：和内容一样高，比屏幕高就占满。
+    func sheetSize(_ height: CGFloat) -> some View { presentationDetents([.height(height)]) }
 }
 
 /// 横着拖才转地球，竖着划仍归页面滚动；两指放大，点一下选国家。
@@ -125,14 +128,11 @@ extension Color {
 }
 
 enum Room {
-    static let card: CGFloat = 190, tap: CGFloat = 28, graph: CGFloat = 560, globe: CGFloat = 440
-    static let bars = AnyLayout(HStackLayout(spacing: 16))
-    /// 图并排着，高矮要一样；指针移来移去时也不能忽高忽低。
-    static let legend = true
-    /// 系统的材质在 Mac 的窗口里偏灰，盖住了底下的光；换成一层半透明的白。
-    static let glass = AnyShapeStyle(Color(nsColor: NSColor(name: nil) { look in
-        NSColor.white.withAlphaComponent(look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.075 : 0.62)
-    }))
+    static let card: CGFloat = 320, service: CGFloat = 230, tap: CGFloat = 28, graph: CGFloat = 560, globe: CGFloat = 440
+    static let wide = true
+    static let page: CGFloat = 1000, side: CGFloat = 24, round: CGFloat = 12, pad: CGFloat = 14
+    static let field: CGFloat = 48, button: CGFloat = 32, inset: CGFloat = 14, gutter: CGFloat = 40, close: CGFloat = 28, segment: CGFloat = 14
+    static let type: CGFloat = 14, small: CGFloat = 11.5, title: CGFloat = 18
 }
 
 /// 指针移上去颜色深一点，按下去再深一点。
@@ -140,7 +140,7 @@ private struct Pressable: ButtonStyle {
     @State private var over = false
     func makeBody(configuration c: Configuration) -> some View {
         c.label
-            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.primary.opacity(c.isPressed ? 0.09 : over ? 0.045 : 0)).allowsHitTesting(false) }
+            .overlay { RoundedRectangle(cornerRadius: Room.round, style: .continuous).fill(.primary.opacity(c.isPressed ? 0.09 : over ? 0.045 : 0)).allowsHitTesting(false) }
             .onHover { over = $0 }
     }
 }
@@ -148,14 +148,7 @@ private struct Pressable: ButtonStyle {
 extension View {
     func pressable() -> some View { buttonStyle(Pressable()) }
     func bareMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize() }
-    /// 高度跟着内容，太长才滚。
-    func sheetSize() -> some View {
-        formStyle(.grouped)
-            .frame(width: 480)
-            .frame(minHeight: 200, maxHeight: 640)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-    func wheelDate() -> some View { datePickerStyle(.graphical) }
+    func sheetSize(_: CGFloat) -> some View { frame(width: 520).fixedSize(horizontal: false, vertical: true) }
 
     func keyboardType(_: Typing) -> some View { self }
     func textInputAutocapitalization(_: Capitals) -> some View { self }

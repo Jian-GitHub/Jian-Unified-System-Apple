@@ -123,6 +123,11 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     // 只看一台机器，就只剩它接待的
     let some = Origin.sum(o, [.server: ["Singapore Relay"]])
     #expect(!some.isEmpty && some.count <= rows.count)
+    // 国家一行，城市在它下面；每一国的城市加起来正好是它自己
+    let lands = Origin.lands(rows)
+    #expect(Set(lands.map(\.land.land)).count == lands.count)
+    #expect(lands.allSatisfy { x in x.cities.reduce(0) { $0 + $1.n } == x.land.n })
+    #expect(lands.reduce(0) { $0 + $1.land.n } == rows.filter(\.known).reduce(0) { $0 + $1.n })
 }
 
 @Test func theGlobeKnowsItsWay() {

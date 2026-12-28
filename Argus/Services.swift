@@ -30,7 +30,7 @@ struct ServicesView: View {
             } else {
                 let bad = near.count { $0.troubled }
                 HStack(spacing: 10) {
-                    Tile(title: t("service.count.all"), color: .accentColor, n: near.count, chosen: false) { only = .all }
+                    Tile(title: t("service.count.all"), color: .main, n: near.count, chosen: false) { only = .all }
                     Tile(title: t("service.count.up"), color: .up, n: near.count - bad, chosen: only == .up) { only = only == .up ? .all : .up }
                     Tile(title: t("service.count.trouble"), color: bad > 0 ? .down : .secondary, n: bad, chosen: only == .trouble) {
                         only = only == .trouble ? .all : .trouble
@@ -40,7 +40,7 @@ struct ServicesView: View {
                     Text(t(only == .trouble ? "service.none_trouble" : "service.none"))
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.card), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.service), spacing: 10)], spacing: 10) {
                     ForEach(shown) { s in
                         NavigationLink(value: Page.service(s.id)) { ServiceCard(service: s, days: days[String(s.id)] ?? []) }.pressable()
                             .contextMenu { Button(t("form.edit"), systemImage: "pencil") { editing = s } }
@@ -108,24 +108,40 @@ struct ServiceCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Dot(color: service.color)
                 Text(service.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
-            }
-            HStack {
-                if service.troubled || service.paused || service.health == .waiting {
-                    Text(service.word).foregroundStyle(service.color)
-                } else if service.kind != "metric", let ms = service.latencyMs {
-                    Text(Say.ms(ms)).foregroundStyle(.secondary)
+                if Room.wide {
+                    Spacer(minLength: 6)
+                    HStack(spacing: 7) { figures }.font(.caption).monospacedDigit().lineLimit(1).fixedSize()
                 }
-                Spacer(minLength: 4)
-                if let r = rate(days, 30) { Text(r).fontWeight(.semibold) }
             }
-            .font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
-            DayBars(days: days).frame(height: 9)
+            if Room.wide {
+                HStack(spacing: 8) {
+                    Text(t("service.d30"))
+                    DayBars(days: days).frame(height: 8)
+                    Text(t("service.today"))
+                }
+                .font(.caption2).foregroundStyle(Color.quiet).lineLimit(1)
+            } else {
+                HStack { figures }.font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                DayBars(days: days).frame(height: 9)
+            }
         }
         .card()
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var figures: some View {
+        if service.troubled || service.paused || service.health == .waiting {
+            Text(service.word).foregroundStyle(service.color)
+        } else {
+            // 没有延迟可写时也占着这一行，卡片才一样高
+            Text(service.kind == "metric" ? " " : service.latencyMs.map(Say.ms) ?? " ").foregroundStyle(Color.quiet)
+        }
+        if !Room.wide { Spacer(minLength: 4) }
+        if let r = rate(days, 30) { Text(r).fontWeight(.semibold) }
     }
 }
 
@@ -217,12 +233,13 @@ struct ServiceView: View {
             }
             .frame(height: 22)
             HStack {
-                if let picked { Text(told(29 - picked, s)) } else {
-                    Text(t("service.days_ago_30"))
-                    Spacer()
-                    Text(t("service.today"))
-                }
+                Text(t("service.days_ago_30"))
+                Spacer()
+                Text(t("service.today"))
             }
+            .opacity(picked == nil ? 1 : 0)
+            .overlay(alignment: .leading) { if let picked { Text(told(29 - picked, s)).foregroundStyle(Color.ink).minimumScaleFactor(0.8) } }
+            .lineLimit(1)
             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
         }
         .card(14)

@@ -248,9 +248,9 @@ struct FlowGraph: View {
                 ForEach(open, id: \.self) { name in
                     Button { argus.look.opened.remove(name) } label: {
                         Label(name, systemImage: "minus").font(.caption.weight(.medium)).padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                            .background(Color.azure.opacity(0.12), in: Capsule())
                     }
-                    .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                    .buttonStyle(.plain).foregroundStyle(Color.azure)
                     .accessibilityLabel(t("traffic.fold.close", ["name": name]))
                 }
             }

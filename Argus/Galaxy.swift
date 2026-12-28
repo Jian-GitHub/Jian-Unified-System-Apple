@@ -248,13 +248,10 @@ struct Galaxy: View {
                     Button { look.at = nil } label: { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary) }
                         .buttonStyle(.borderless).accessibilityLabel(t("traffic.orbit.clear"))
                 }
-                Picker(t("traffic.orbit.depth"), selection: Bindable(look).depth) {
-                    ForEach([1, 2], id: \.self) { Text(t("traffic.orbit.depth_\($0)")).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                Segmented(name: "traffic.orbit.depth", value: Bindable(look).depth, all: [1, 2].map { ($0, t("traffic.orbit.depth_\($0)")) })
                 side(t("traffic.inbound"), .series[0], lines.filter { $0.to == n.id }, \.from)
                 side(t("traffic.outbound"), .series[1], lines.filter { $0.from == n.id }, \.to)
-                NavigationLink(value: Page.node(n.id, span)) { Text(t("traffic.orbit.detail")).frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                NavigationLink(value: Page.node(n.id, span)) { Text(t("traffic.orbit.detail")) }.buttonStyle(Boxed(wide: true))
             }
             .card(14)
         } else {

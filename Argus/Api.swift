@@ -32,7 +32,10 @@ struct Server: Decodable, Identifiable {
 
 struct Host: Decodable {
     var os, kernel, arch, cpu, agent: String
+    /// 线程数。
     var cores: Int
+    /// 物理核心数；旧探针没有这一项，说不出的写 0。
+    var physical: Int?
     var memTotal, swapTotal, diskTotal, boot: Double
 }
 

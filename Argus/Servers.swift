@@ -76,8 +76,8 @@ struct ServersView: View {
     private var tiles: some View {
         let all = argus.servers
         let online = all.count { $0.online }
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.card), spacing: 10)], spacing: 10) {
-            Tile(title: t("overview.total"), color: .accentColor, n: all.count, chosen: false) { only = .all }
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: Room.wide ? 4 : 2), spacing: 10) {
+            Tile(title: t("overview.total"), color: .main, n: all.count, chosen: false) { only = .all }
             Tile(title: t("overview.online"), color: .up, n: online, chosen: only == .online) { only = only == .online ? .all : .online }
             Tile(title: t("overview.offline"), color: online < all.count ? .down : .secondary, n: all.count - online, chosen: only == .offline) {
                 only = only == .offline ? .all : .offline
@@ -115,56 +115,99 @@ struct ServerCard: View {
     var server: Server
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 6) {
-                Dot(color: server.color)
-                Text(server.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
-            }
-            HStack(spacing: 5) {
-                if !server.region.isEmpty { Flag(code: server.region, width: 15).font(.caption) }
-                if let r = server.renewal {
-                    Text(r.text).font(.caption2.weight(.medium)).foregroundStyle(r.late ? Color.down : .warn)
-                } else if let boot = server.host?.boot, server.state != nil {
-                    Text(t("server.up_for", ["span": Say.span(argus.now - boot)])).font(.caption2).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Room.wide ? 9 : 7) {
+            if Room.wide {
+                HStack(spacing: 7) {
+                    name
+                    Spacer(minLength: 8)
+                    about
                 }
-            }
-            .lineLimit(1)
-            .frame(height: 14)
-            if let x = server.state {
-                HStack(spacing: 8) {
-                    meter("cpu", x.cpu)
-                    meter("mem", server.memory)
-                    meter("disk", server.storage)
-                }
-                HStack(spacing: 6) {
-                    Text("↑ " + Say.speed(x.netOutSpeed)).frame(maxWidth: .infinity, alignment: .leading)
-                    Text("↓ " + Say.speed(x.netInSpeed)).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .font(.caption2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
             } else {
-                Text(server.lastSeen > 0 ? t("server.last_seen", ["ago": Say.span(argus.now - server.lastSeen, long: true)]) : t("server.never_seen"))
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+                HStack(spacing: 6) { name }
+                HStack(spacing: 5) { about; Spacer(minLength: 0) }.frame(height: 16)
+            }
+            // 不在线的也按有读数的那样排，只是看不见：同一组卡片一样大
+            figures(server.state).opacity(server.state == nil ? 0 : 1).overlay(alignment: .topLeading) {
+                if server.state == nil {
+                    Text(server.lastSeen > 0 ? t("server.last_seen", ["ago": Say.span(argus.now - server.lastSeen, long: true)]) : t("server.never_seen"))
+                        .font(.caption).foregroundStyle(Color.quiet)
+                }
             }
         }
-        .frame(minHeight: 96, alignment: .top)
         .card()
         .accessibilityElement(children: .combine)
         .accessibilityHint(t(server.online ? "server.online" : "server.offline"))
     }
 
-    private func meter(_ name: String, _ v: Double) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(t("metric.short.\(name)")).font(.caption2).foregroundStyle(.secondary)
+    @ViewBuilder
+    private var name: some View {
+        Dot(color: server.color)
+        if Room.wide, !server.region.isEmpty { Flag(code: server.region) }
+        Text(server.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
+    }
+
+    @ViewBuilder
+    private var about: some View {
+        if !Room.wide, !server.region.isEmpty { Flag(code: server.region, width: 15).font(.caption) }
+        if let r = server.renewal {
+            Text(r.text).font(.caption2.weight(.medium)).foregroundStyle(r.late ? Color.alarmText : .ink).lineLimit(1)
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .background((r.late ? Color.down : .warn).opacity(0.18), in: .rect(cornerRadius: 5))
+        } else if let boot = server.host?.boot, server.state != nil {
+            Text(t("server.up_for", ["span": Say.span(argus.now - boot)])).font(.caption2).foregroundStyle(Color.quiet).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private func figures(_ x: Reading?) -> some View {
+        let h = server.host
+        HStack(alignment: .top, spacing: Room.wide ? 12 : 8) {
+            meter("cpu", x?.cpu ?? 0, h.map(Say.cores))
+            meter("mem", server.memory, h.map { Say.size($0.memTotal) })
+            meter("disk", server.storage, h.map { Say.size($0.diskTotal) })
+            if Room.wide {
+                net("up", x?.netOutSpeed, x?.netOut)
+                net("down", x?.netInSpeed, x?.netIn)
+            }
+        }
+        if !Room.wide {
+            HStack(spacing: 6) {
+                Text("↑ " + Say.speed(x?.netOutSpeed ?? 0)).frame(maxWidth: .infinity, alignment: .leading)
+                Text("↓ " + Say.speed(x?.netInSpeed ?? 0)).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.caption2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+        }
+    }
+
+    /// 几核几线程、几 G：Mac 上写在标题旁边，手机上一列太窄，写在进度条下面。
+    private func meter(_ name: String, _ v: Double, _ size: String?) -> some View {
+        let has = Text(size ?? " ").font(.caption2.weight(Room.wide ? .medium : .regular)).foregroundStyle(Color.quiet).monospacedDigit()
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text(t("metric.short.\(name)")).font(.caption2).foregroundStyle(Color.quiet)
+                if Room.wide { has }
+            }
             Text(Say.percent(v, 0)).font(.caption.weight(.semibold)).monospacedDigit()
-            Capsule().fill(.quaternary).frame(height: 3).overlay(alignment: .leading) {
+            Capsule().fill(Color.quiet.opacity(0.22)).frame(height: 3).overlay(alignment: .leading) {
                 GeometryReader { g in
                     Capsule().fill(v > 90 ? Color.down : v > 70 ? .warn : .up).frame(width: max(2, g.size.width * v / 100))
                 }
             }
+            .padding(.top, Room.wide ? 4 : 0)
+            if !Room.wide { has.minimumScaleFactor(0.8) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lineLimit(1)
+    }
+
+    private func net(_ name: String, _ speed: Double?, _ total: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(t("metric.short.\(name)")).font(.caption2).foregroundStyle(Color.quiet)
+            Text(Say.speed(speed ?? 0)).font(.caption.weight(.semibold))
+            Text(Say.bytes(total ?? 0)).font(.caption2).foregroundStyle(Color.quiet)
+        }
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+        .frame(width: 70, alignment: .leading)
     }
 }
 
@@ -186,11 +229,7 @@ struct ReachPicker: View {
     var from: [Reach]
 
     var body: some View {
-        Picker(t("range.label"), selection: $reach) {
-            ForEach(from, id: \.self) { Text(t("range.\($0.rawValue)")).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        Segmented(name: "range.label", value: $reach, all: from.map { ($0, t("range.\($0.rawValue)")) })
     }
 }
 
