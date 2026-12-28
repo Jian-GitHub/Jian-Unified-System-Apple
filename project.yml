@@ -78,7 +78,7 @@ targets:
     platform: macOS
     sources: [Tests/ChronosTests.swift]
     dependencies: [{ target: ChronosMac }]
-    settings: { base: { GENERATE_INFOPLIST_FILE: YES, TEST_HOST: $(BUILT_PRODUCTS_DIR)/Chronos.app/Contents/MacOS/Chronos } }
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, TEST_HOST: $(BUILT_PRODUCTS_DIR)/Chronos.app/Contents/MacOS/Chronos, SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated } }
   ChronosUITests:
     type: bundle.ui-testing
     platform: iOS
