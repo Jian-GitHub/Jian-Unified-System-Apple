@@ -105,7 +105,11 @@ nonisolated extension Passkey {
     static let origin = "https://account.jianunifiedsystem.com"
 
     /// 验过人、人在场；登记时再加“带着公钥”。计数恒为 0：安全芯片不替我们数。
-    private func facts(_ flags: UInt8) -> Data { Data(SHA256.hash(data: Data(rp.utf8))) + [flags, 0, 0, 0, 0] }
+    private func facts(_ flags: UInt8) -> Data {
+        var out = Data(SHA256.hash(data: Data(rp.utf8)))
+        out.append(contentsOf: [flags, 0, 0, 0, 0])
+        return out
+    }
 
     private func client(_ type: String, _ challenge: String) -> Data {
         Data(#"{"type":"webauthn.\#(type)","challenge":"\#(challenge)","origin":"\#(Self.origin)","crossOrigin":false}"#.utf8)
@@ -118,10 +122,25 @@ nonisolated extension Passkey {
 
     /// 登记用的：公钥写成 COSE（EC2、ES256、P-256），外面包一层不带证明的 CBOR。`open` 是 x 接 y，64 字节。
     func credential(_ challenge: String, _ open: Data) throws -> String {
-        let key = Data([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]) + open.prefix(32) + [0x22, 0x58, 0x20] + open.suffix(32)
-        let auth = facts(0x45) + Data(count: 16) + [0, UInt8(id.count)] + id + key
-        func text(_ s: String) -> Data { [0x60 + UInt8(s.utf8.count)] + Data(s.utf8) }
-        let whole = [0xa3] + text("fmt") + text("none") + text("attStmt") + [0xa0] + text("authData") + [0x58, UInt8(auth.count)] + auth
+        var auth = facts(0x45)
+        auth.append(Data(count: 16))
+        auth.append(contentsOf: [0, UInt8(id.count)])
+        auth.append(id)
+        auth.append(contentsOf: [0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20])
+        auth.append(open.prefix(32))
+        auth.append(contentsOf: [0x22, 0x58, 0x20])
+        auth.append(open.suffix(32))
+        // {"fmt": "none", "attStmt": {}, "authData": …}
+        var whole = Data([0xa3, 0x63])
+        whole.append(contentsOf: "fmt".utf8)
+        whole.append(0x64)
+        whole.append(contentsOf: "none".utf8)
+        whole.append(0x67)
+        whole.append(contentsOf: "attStmt".utf8)
+        whole.append(contentsOf: [0xa0, 0x68])
+        whole.append(contentsOf: "authData".utf8)
+        whole.append(contentsOf: [0x58, UInt8(auth.count)])
+        whole.append(auth)
         return try wrap(["attestationObject": whole.url64, "clientDataJSON": client("create", challenge).url64])
     }
 
