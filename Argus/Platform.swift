@@ -88,7 +88,7 @@ struct Hand: UIViewRepresentable {
 import AppKit
 
 enum Device {
-    static var name: String { Host.current().localizedName ?? "Mac" }
+    static var name: String { Foundation.Host.current().localizedName ?? "Mac" }
     /// 例如 Mac16,1。
     static var model: String {
         var n = 0
