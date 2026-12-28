@@ -1,5 +1,5 @@
-// 登录，与自己的账户：姓名、生日、密码、受信任的令牌。账户在 Apollo 那里，这里直接和它说话。
-// 账户页打开就看得到资料；要改时才在弹窗里确认一次密码，之后一小时内不再问。
+// 登录，与添加服务器用的令牌。令牌由 Apollo 发，这里直接和它说话。
+// 令牌页打开就看得到列表；生成或删除时才在弹窗里确认一次密码，之后一小时内不再问。姓名、生日、密码这些不归这个应用管。
 
 import AuthenticationServices
 import SwiftUI
@@ -104,6 +104,8 @@ struct Welcome: View {
             case .success(let g):
                 argus.enter(g)
                 argus.apollo = opened
+                // 趁会话还新鲜，先把令牌的列表备好
+                if let opened { Task { _ = try? await Token.load(opened) } }
             case .failure(ASWebAuthenticationSessionError.canceledLogin), .failure(ApiError.canceled): break  // 自己关掉的，不必说
             case .failure(let e): failure = refusal(e)
             }
@@ -127,24 +129,6 @@ private func refusal(_ e: Error) -> String {
 struct Apollo {
     var token: String
 
-    struct Info: Codable {
-        var givenName, middleName, familyName: String
-        var birthdayYear, birthdayMonth, birthdayDay: Int
-        var name: Person.Name { .init(given: givenName, middle: middleName, family: familyName) }
-        var birthday: Date? { Day(year: birthdayYear, month: birthdayMonth, day: birthdayDay).date }
-    }
-    struct Day: Codable {
-        var year, month, day: Int
-        var date: Date? { year > 0 ? Calendar(identifier: .gregorian).date(from: .init(year: year, month: month, day: day)) : nil }
-    }
-    struct Security: Codable {
-        struct Contact: Codable { var value: String; var primary: Bool }
-        var contacts: [Contact]
-        var passwordUpdatedDate: Day
-        var accountSecurityTokenNum: Int
-    }
-    struct Token: Codable, Identifiable { var id, name: String; var date: Day }
-
     static func open(email: String, password: String) async throws -> Apollo {
         struct Opened: Decodable { var token: String }
         let got: Opened = try await Api.run(Api.with(Api.request("account/app/login", at: Api.account), "POST", ["email": email, "password": password]))
@@ -159,154 +143,135 @@ struct Apollo {
     }
 }
 
-/// 上次看到的资料，存在这台设备上，打开账户页先给人看；退出登录就删掉。
-struct Profile: Codable {
-    var info: Apollo.Info
-    var security: Apollo.Security
-    var tokens: [Apollo.Token]
+// MARK: - 令牌
 
-    static var kept: Profile? {
-        get { UserDefaults.standard.data(forKey: "account.profile").flatMap { try? JSONDecoder().decode(Profile.self, from: $0) } }
-        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "account.profile") }
+/// 能在安装时换到机器密钥的那种，Apollo 按作用域分好；令牌本身只在生成时出现一次。
+struct Token: Codable, Identifiable {
+    struct Day: Codable {
+        var year, month, day: Int
+        var date: Date? { Calendar(identifier: .gregorian).date(from: .init(year: year, month: month, day: day)) }
+    }
+    static let argus = 2   // apollo_core::values::Scope::ARGUS
+    var id, name, value: String
+    var date, expires: Day
+    var scope: [Int]
+    var shared: Bool { scope != [Self.argus] }
+
+    /// 上次看到的名字与日期，存在这台设备上，打开就有；退出登录就删掉。
+    static var kept: [Token]? {
+        get { UserDefaults.standard.data(forKey: "tokens").flatMap { try? JSONDecoder().decode([Token].self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "tokens") }
     }
 
-    static func load(_ apollo: Apollo) async throws -> Profile {
-        struct Page: Decodable { var tokens: [Apollo.Token] }
-        let info: Apollo.Info = try await apollo.ask("GetUserInfo")
-        let security: Apollo.Security = try await apollo.ask("GetUserSecurityInfo")
-        var all: [Apollo.Token] = []
-        // 一页十枚
-        for n in 1...20 where all.count == (n - 1) * 10 && all.count < security.accountSecurityTokenNum {
-            let page: Page = try await apollo.ask("security/GetTenSubsystemTokens", ["page": n])
+    static func load(_ apollo: Apollo) async throws -> [Token] {
+        struct Page: Decodable { var tokens: [Token] }
+        var all: [Token] = []
+        for n in 1...100 {
+            let page: Page = try await apollo.ask("security/GetTenSubsystemTokens", ["page": n, "scope": argus])
             all += page.tokens
+            if page.tokens.count < 10 { break }
         }
-        return .init(info: info, security: security, tokens: all)
+        kept = all
+        return all
     }
 }
 
-// MARK: - 账户页
-
-struct AccountView: View {
-    private enum Editing: Identifiable {
-        case name, birthday, password, look, drop(Apollo.Token)
+struct TokensView: View {
+    private enum Form: Identifiable {
+        case look, add, drop(Token)
         var id: String {
             switch self {
-            case .name: "name"
-            case .birthday: "birthday"
-            case .password: "password"
             case .look: "look"
+            case .add: "add"
             case .drop(let x): "drop\(x.id)"
             }
         }
     }
     @Environment(Argus.self) private var argus
-    @AppStorage("account.email") private var email = ""
-    @State private var profile = Profile.kept
-    @State private var editing: Editing?
-    @State private var leaving = false
-
-    private var name: Person.Name { profile?.info.name ?? argus.person?.name ?? .init(given: "", middle: "", family: "") }
-    private var full: String { Person(displayName: argus.person?.displayName ?? "", name: name).full }
-    private var mail: String { profile?.security.contacts.first(where: \.primary)?.value ?? email }
+    @State private var tokens = Token.kept
+    @State private var form: Form?
 
     var body: some View {
         Group {
-            HStack(spacing: 16) {
-                Text(full.prefix(1)).font(.system(size: 24, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 60, height: 60).background(Color.main, in: Circle()).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(full.isEmpty ? " " : full).font(.title2.weight(.semibold))
-                    Text(mail.isEmpty ? " " : mail).font(.subheadline).foregroundStyle(Color.quiet).textSelection(.enabled)
-                }
-                Spacer(minLength: 0)
-            }
-            Pair {
-                Block(t("account.personal")) {
-                    VStack(spacing: 0) {
-                        row(t("account.name"), full, "name") { editing = .name }
-                        Divider().padding(.leading, 14)
-                        row(t("account.birthday"), profile.map { $0.info.birthday.map(Say.full) ?? t("account.unset") } ?? "", "birthday") { editing = .birthday }
-                    }
-                    .card(0)
-                }
-                Block(t("account.safety")) {
-                    VStack(spacing: 0) {
-                        row(t("app.password"), profile?.security.passwordUpdatedDate.date.map { t("account.changed_on", ["d": Say.full($0)]) } ?? "", "password") { editing = .password }
-                        Divider().padding(.leading, 14)
-                        row(t("settings.sign_out"), "", "sign-out") { leaving = true }
-                    }
-                    .card(0)
-                }
-            }
-            Block(t("account.tokens")) {
-                if let tokens = profile?.tokens {
-                    if tokens.isEmpty {
-                        Text(t("account.no_tokens")).font(.subheadline).foregroundStyle(Color.quiet).frame(maxWidth: .infinity, alignment: .leading).card(14)
-                    } else {
-                        Rows(items: tokens) { x in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(x.name).font(.subheadline.weight(.medium))
-                                    Text(x.date.date.map { t("account.made_on", ["d": Say.full($0)]) } ?? " ").font(.caption).foregroundStyle(Color.quiet)
-                                }
-                                Spacer()
-                                Button(t("form.delete"), systemImage: "trash") { editing = .drop(x) }
-                                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Color.quiet).frame(width: Room.tap, height: Room.tap).contentShape(Rectangle())
+            Text(t("token.why")).font(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
+            if let live = tokens?.filter({ ($0.expires.date ?? .distantFuture).addingTimeInterval(86_400) > .now }) {
+                if live.isEmpty {
+                    Text(t("account.no_tokens")).font(.subheadline).foregroundStyle(Color.quiet).card(14)
+                } else {
+                    Rows(items: live) { x in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(x.name).font(.subheadline.weight(.medium))
+                                Text(([x.date.date.map { t("account.made_on", ["d": Say.full($0)]) }, x.expires.date.map { t("token.until", ["d": Say.full($0)]) }, x.shared ? t("token.shared") : nil] as [String?])
+                                    .compactMap(\.self).joined(separator: " · ")).font(.caption).foregroundStyle(Color.quiet)
                             }
+                            Spacer()
+                            Button(t("form.delete"), systemImage: "trash") { form = .drop(x) }
+                                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Color.quiet).frame(width: Room.tap, height: Room.tap).contentShape(Rectangle())
+                                .accessibilityIdentifier("drop")
                         }
                     }
-                } else {
-                    row(t("account.look"), "", "look") { editing = .look }.card(0)
                 }
+            } else {
+                Button { form = .look } label: {
+                    HStack {
+                        Text(t("token.look")).font(.subheadline.weight(.medium))
+                        Spacer()
+                        Chevron()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("look").card(14)
             }
         }
-        .page(Room.wide ? 860 : Room.page)
-        .navigationTitle(t("settings.account"))
+        .page()
+        .navigationTitle(Managed.tokens.title)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $editing) { what in
+        .toolbar {
+            Button(t("settings.add"), systemImage: "plus") { form = .add }.keyboardShortcut("n").accessibilityIdentifier("add")
+        }
+        .sheet(item: $form) { what in
             switch what {
-            case .name: NameForm(name: name) { changed() }
-            case .birthday: BirthdayForm(day: profile?.info.birthday) { changed() }
-            case .password: PasswordForm { changed() }
-            case .look: Proven(title: t("account.tokens"), icon: "key", save: t("account.open"), asking: true) { _ in try await refresh() } content: {}
+            case .look: Proven(title: Managed.tokens.title, save: t("account.open"), asking: true) { _ in try await refresh() } content: {}
+            case .add: NewToken { Task { try? await refresh() } }
             case .drop(let x):
                 Proven(title: t("account.token_drop", ["name": x.name]), save: t("form.delete_sure"), red: true) { apollo in
                     try await apollo.ask("security/RemoveSubsystemToken", ["id": x.id])
-                    changed()
-                } content: { Text(t("account.token_drop_body")) }
+                    tokens?.removeAll { $0.id == x.id }
+                    Token.kept = tokens
+                    Task { try? await refresh() }
+                } content: { Text(t(x.shared ? "token.drop_shared" : "token.drop_body")) }
             }
         }
-        .sheet(isPresented: $leaving) { SignOut() }
         .task { try? await refresh() }
     }
-
-    private func row(_ name: String, _ value: String, _ id: String, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            HStack(spacing: 10) {
-                Text(name).font(.subheadline.weight(.medium))
-                Spacer(minLength: 12)
-                Text(value).font(.subheadline).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8)
-                Chevron()
-            }
-            .padding(.horizontal, 14).frame(minHeight: 46)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("account.\(id)")
-    }
-
-    private func changed() { Task { try? await refresh() } }
 
     /// 有会话才去取新的；没有就留着上次看到的。
     private func refresh() async throws {
         guard let apollo = argus.apollo else { return }
-        do {
-            let p = try await Profile.load(apollo)
-            (profile, Profile.kept) = (p, p)
-            argus.rename(p.info.name)
-        } catch ApiError.signedOut {
-            argus.apollo = nil
-            throw ApiError.signedOut
+        tokens = try await Token.load(apollo)
+    }
+}
+
+private struct NewToken: View {
+    private struct Ask: Encodable { var name: String; var scope = [Token.argus] }
+    private struct Made: Decodable { var token: Token }
+    var done: () -> Void
+    @State private var name = ""
+    @State private var made: Token?
+
+    var body: some View {
+        Proven(title: t(made == nil ? "token.new" : "token.made"), save: t("token.make"), ready: !name.trimmingCharacters(in: .whitespaces).isEmpty, finished: made != nil) { apollo in
+            let got: Made = try await apollo.ask("security/GenerateSubsystemToken", Ask(name: name.trimmingCharacters(in: .whitespaces)))
+            made = got.token
+            done()
+        } content: {
+            if let made {
+                Command(text: made.value, secret: true)
+                Hint(t("token.once"))
+            } else {
+                Field(t("form.name"), $name, hint: t("token.name_hint"))
+            }
         }
     }
 }
@@ -318,7 +283,7 @@ struct SignOut: View {
     }
 }
 
-/// 要动账户的弹窗。会话还在就直接做；不在，按下保存时才在原处请人填密码，确认过接着把刚才那件事做完，填好的都不丢。
+/// 要动令牌的弹窗。会话还在就直接做；不在，按下保存时才在原处请人填密码，确认过接着把刚才那件事做完，填好的都不丢。
 private struct Proven<Content: View>: View {
     @Environment(Argus.self) private var argus
     @AppStorage("account.email") private var email = ""
@@ -329,13 +294,15 @@ private struct Proven<Content: View>: View {
     var ready = true
     /// 一开始就问，用在除了看一眼没有别的可填的地方。
     @State var asking = false
+    /// 见 Sheet。
+    var finished: Bool?
     var work: (Apollo) async throws -> Void
     @ViewBuilder var content: Content
     @State private var password = ""
     @State private var known = true
 
     var body: some View {
-        Sheet(title: title, icon: icon, save: save, red: red, ready: ready && (!asking || !password.isEmpty && email.contains("@"))) {
+        Sheet(title: title, icon: icon, save: save, red: red, ready: ready && (!asking || !password.isEmpty && email.contains("@")), finished: finished) {
             if asking {
                 do { argus.apollo = try await Apollo.open(email: email.trimmingCharacters(in: .whitespaces), password: password) } catch { throw Refusal(text: refusal(error)) }
             }
@@ -347,10 +314,10 @@ private struct Proven<Content: View>: View {
                 argus.apollo = nil
                 try ask()
             }
-            password = ""
+            (asking, password) = (false, "")
         } content: {
             content.disabled(asking)
-            if asking {
+            if asking, finished != true {
                 Text(t("account.gate")).padding(.top, 6)
                 // 通常就是登录用的那个；没有存过，才要填
                 if !known { Field(t("app.email"), $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() }
@@ -367,88 +334,5 @@ private struct Proven<Content: View>: View {
     private func ask() throws {
         (asking, password) = (true, "")
         throw ApiError.canceled
-    }
-}
-
-private struct NameForm: View {
-    @State var name: Person.Name
-    var done: () -> Void
-
-    var body: some View {
-        Proven(title: t("account.name"), icon: "person.text.rectangle", ready: !name.given.isEmpty && !name.family.isEmpty) { apollo in
-            try await apollo.ask("UpdateName", ["given_name": name.given, "middle_name": name.middle, "family_name": name.family])
-            done()
-        } content: {
-            // 中日韩先写姓
-            if language != "en" { family }
-            Field(t("account.given"), $name.given).textContentType(.givenName)
-            Field(t("account.middle"), $name.middle).textContentType(.middleName)
-            if language == "en" { family }
-        }
-    }
-    private var family: some View { Field(t("account.family"), $name.family).textContentType(.familyName) }
-}
-
-private struct BirthdayForm: View {
-    @State private var day: Ymd
-    var done: () -> Void
-
-    init(day: Date?, done: @escaping () -> Void) {
-        self.done = done
-        _day = State(initialValue: .init(day))
-    }
-
-    var body: some View {
-        let this = Calendar(identifier: .gregorian).component(.year, from: .now)
-        Proven(title: t("account.birthday"), icon: "calendar", ready: day.date.map { $0 <= .now } ?? false) { apollo in
-            try await apollo.ask("UpdateBirthday", Apollo.Day(year: day.y ?? 0, month: day.m ?? 0, day: day.d ?? 0))
-            done()
-        } content: {
-            DayPick(day: $day, years: Array((this - 120...this).reversed()))
-        }
-    }
-}
-
-private struct PasswordForm: View {
-    private struct Change: Encodable { var currentPassword, newPassword, confirmNewPassword: String; var signOutEverywhere: Bool }
-    @Environment(Argus.self) private var argus
-    @AppStorage("account.email") private var email = ""
-    var done: () -> Void
-    @State private var old = ""
-    @State private var new = ""
-    @State private var again = ""
-    @State private var everywhere = true
-
-    static func strong(_ s: String) -> Bool {
-        (8...128).contains(s.count) && s.contains(where: \.isUppercase) && s.contains(where: \.isLowercase) && s.contains(where: \.isNumber)
-            && s.contains { !$0.isLetter && !$0.isNumber }
-    }
-
-    var body: some View {
-        Sheet(title: t("account.change_password"), icon: "key", ready: email.contains("@") && !old.isEmpty && Self.strong(new) && new == again && new != old) {
-            struct Outcome: Decodable { var token: String? }
-            let body = Change(currentPassword: old, newPassword: new, confirmNewPassword: again, signOutEverywhere: everywhere)
-            do {
-                // 本来就要填现在的密码，会话也用它换，不再多问一次
-                let apollo = try await Apollo.open(email: email.trimmingCharacters(in: .whitespaces), password: old)
-                let got: Outcome = try await apollo.ask("ChangePassword", body)
-                // 别处都退出时，这里换一枚新的会话
-                argus.apollo = got.token.map(Apollo.init) ?? apollo
-                done()
-            } catch ApiError.signedOut {
-                throw Refusal(text: t("account.wrong_old"))
-            }
-        } content: {
-            // 让密码 App 知道这是谁的密码
-            Field(t("app.email"), $email).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Field(t("account.old_password"), $old, secret: true).textContentType(.password)
-            Field(t("account.new_password"), $new, secret: true).textContentType(.newPassword)
-            Field(t("account.again"), $again, secret: true).textContentType(.newPassword)
-            Text(t(!again.isEmpty && new != again ? "account.mismatch" : !new.isEmpty && new == old ? "account.same" : "account.rule"))
-                .font(.system(size: Room.small)).foregroundStyle(!again.isEmpty && (new != again || new == old) ? Color.alarmText : .quiet)
-                .fixedSize(horizontal: false, vertical: true).padding(.leading, Room.inset)
-            Toggle(t("account.everywhere"), isOn: $everywhere)
-            Hint(t("account.everywhere_hint"))
-        }
     }
 }

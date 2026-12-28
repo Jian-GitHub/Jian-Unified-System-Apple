@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: - 列表
 
 enum Managed: String, CaseIterable, Hashable {
-    case servers, services, rules, channels
+    case servers, services, rules, channels, tokens
     var title: String { t(self == .servers || self == .services ? "nav.\(rawValue)" : "settings.\(rawValue)") }
     var icon: String {
         switch self {
@@ -13,6 +13,7 @@ enum Managed: String, CaseIterable, Hashable {
         case .services: "checkmark.circle"
         case .rules: "exclamationmark.triangle"
         case .channels: "paperplane"
+        case .tokens: "key"
         }
     }
 }
@@ -39,7 +40,7 @@ struct Channel: Codable, Identifiable {
     var enabled = true
 }
 
-/// 四种东西各一页：点一行就改，右上角添加。
+/// 前四种各一页：点一行就改，右上角添加。
 struct ManageView: View {
     private struct Alerts: Decodable { var rules: [Rule]; var channels: [Channel] }
     private enum Form: Identifiable {
@@ -85,6 +86,7 @@ struct ManageView: View {
                         row(c.name, [c.kind == "mail" ? t("channel.mail_sub") : URL(string: c.url)?.host() ?? ""], badge: c.enabled ? nil : "settings.disabled") { open(c) }
                     }
                 } else if failure == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
+            case .tokens: EmptyView()   // 令牌归 Apollo 发，见 Account.swift
             }
         }
         .page()
@@ -97,6 +99,7 @@ struct ManageView: View {
                 case .services: .service(nil)
                 case .rules: .rule(nil)
                 case .channels: .channel(nil)
+                case .tokens: nil
                 }
             }
             .keyboardShortcut("n")
@@ -137,7 +140,7 @@ struct ManageView: View {
 
     @ViewBuilder
     private func list<Item: Identifiable>(_ items: [Item], _ empty: String, @ViewBuilder _ row: @escaping (Item) -> some View) -> some View {
-        if items.isEmpty { Text(t(empty)).font(.subheadline).foregroundStyle(.secondary).card(14) } else { Rows(items: items, row: row) }
+        if items.isEmpty { Text(t(empty)).font(.subheadline).foregroundStyle(Color.quiet).card(14) } else { Rows(items: items, row: row) }
     }
 
     private func row(_ title: String, _ sub: [String], dot: Color? = nil, badge: String? = nil, _ tap: @escaping () -> Void) -> some View {
@@ -146,11 +149,11 @@ struct ManageView: View {
                 if let dot { Dot(color: dot) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(.medium))
-                    Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.quiet).lineLimit(2)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                if let badge { Text(t(badge)).font(.caption).foregroundStyle(.secondary) }
+                if let badge { Text(t(badge)).font(.caption).foregroundStyle(Color.quiet) }
                 Chevron()
             }
             .contentShape(Rectangle())

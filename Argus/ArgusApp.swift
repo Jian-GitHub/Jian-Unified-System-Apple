@@ -6,11 +6,11 @@ import SwiftUI
 enum Page: Hashable {
     case server(Int), service(Int), incident(Int)
     case node(String, FlowSpan), edge(String, String, FlowSpan)
-    case manage(Managed), account
+    case manage(Managed)
 }
 
 /// 一级页面。告警规则、通知渠道与账户在 iPhone 上收在“设置”里，在 Mac 的侧边栏里各占一行。
-enum Area: Hashable { case servers, services, traffic, incidents, settings, manage(Managed), account }
+enum Area: Hashable { case servers, services, traffic, incidents, settings, manage(Managed) }
 
 /// 全应用共用的一份：谁登录着、此刻的画面、正看着哪一页。
 @Observable
@@ -30,7 +30,7 @@ final class Argus {
     /// 改动的钥匙，过一次面容之后在内存里留几分钟。
     private var unlocked: (key: String, until: Date)?
     private var heardAt = Date.now
-    /// 账户的会话，确认过一次密码换来的，一小时有效。只在内存里，退出登录就清掉。
+    /// Apollo 的会话，确认过一次密码换来的，一小时有效。只在内存里，退出登录就清掉。
     var apollo: Apollo?
     private var listening: Task<Void, Never>?
 
@@ -107,7 +107,7 @@ final class Argus {
     private func forget(expired: Bool) {
         sleep()
         apollo = nil
-        Profile.kept = nil
+        Token.kept = nil
         Keychain.key = nil
         Keychain.keep(edit: nil)
         (api, person, snap, stale, paths, section, unlocked) = (nil, nil, nil, false, [:], .servers, nil)
@@ -142,8 +142,6 @@ final class Argus {
         unlocked = (key, .now + 300)
         return key
     }
-
-    func rename(_ name: Person.Name) { person?.name = name }
 
     // MARK: 去处
 
@@ -235,8 +233,8 @@ extension View {
             case .incident(let id): IncidentView(id: id)
             case .node(let id, let span): FlowView(of: .node(id), span: span)
             case .edge(let a, let b, let span): FlowView(of: .edge(a, b), span: span)
+            case .manage(.tokens): TokensView()
             case .manage(let what): ManageView(what: what)
-            case .account: AccountView()
             }
         }
     }

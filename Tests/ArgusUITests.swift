@@ -100,7 +100,7 @@ final class ArgusUITests: XCTestCase {
         try shoot("7-traffic-globe-page")
     }
 
-    /// 管理与账户：每张表单打开看一眼，改一处真的存一次。
+    /// 管理与令牌：每张表单打开看一眼，改一处真的存一次。
     @MainActor
     func testManaging() throws {
         let app = launch()
@@ -132,30 +132,34 @@ final class ArgusUITests: XCTestCase {
             try shoot("e-\(what)-edit")
             shut()
         }
-        open("account")
-        // 不设门：打开就能看，保存时才在原处确认一次密码
-        try shoot("f-account")
-        app.buttons["account.name"].tap()
-        try shoot("f-account-name")
+        // 令牌：生成时才在原处确认一次密码，令牌只显示一次；之后删除不再问
+        open("tokens")
+        try shoot("f-tokens-first")
+        app.buttons["add"].tap()
+        app.textFields.firstMatch.tap()
+        app.textFields.firstMatch.typeText("osaka")
+        try shoot("f-token-new")
         app.buttons["save"].tap()
         let secret = app.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 5))
-        let email = app.textFields.element(boundBy: 3)
+        let email = app.textFields.element(boundBy: 1)
         if email.exists {
             email.tap()
             email.typeText("demo@example.com")
         }
         secret.tap()
         secret.typeText("Correct-Horse-9")
-        try shoot("f-account-proof")
+        try shoot("f-token-proof")
         app.buttons["save"].tap()
         XCTAssert(secret.waitForNonExistence(timeout: 10))
-        try shoot("f-account-known")
-        for what in ["birthday", "password"] {
-            app.buttons["account.\(what)"].tap()
-            try shoot("f-account-\(what)")
-            app.buttons["close"].firstMatch.tap()
-        }
+        try shoot("f-token-made")
+        app.buttons["close"].firstMatch.tap()
+        XCTAssert(app.buttons["drop"].firstMatch.waitForExistence(timeout: 10))
+        try shoot("f-tokens")
+        app.buttons["drop"].firstMatch.tap()
+        try shoot("f-token-drop")
+        app.buttons["save"].tap()
+        XCTAssert(app.buttons["save"].waitForNonExistence(timeout: 10))
     }
 
     @MainActor

@@ -110,8 +110,7 @@ struct Main: View {
                             .badge(x.area == .incidents ? argus.snap?.openIncidents ?? 0 : 0)
                     }
                     Section(t("app.manage")) {
-                        ForEach([Managed.rules, .channels], id: \.self) { Label($0.title, systemImage: $0.icon).tag(Area.manage($0)) }
-                        Label(t("settings.account"), systemImage: "person.crop.circle").tag(Area.account)
+                        ForEach([Managed.rules, .channels, .tokens], id: \.self) { Label($0.title, systemImage: $0.icon).tag(Area.manage($0)) }
                     }
                 }
                 .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 280)
@@ -133,8 +132,8 @@ struct Main: View {
         case .services: ServicesView().navigationTitle(t("nav.services"))
         case .traffic: TrafficView().navigationTitle(t("nav.traffic"))
         case .incidents: IncidentsView().navigationTitle(t("nav.incidents"))
+        case .manage(.tokens): TokensView()
         case .manage(let what): ManageView(what: what)
-        case .account: AccountView()
         }
     }
 }

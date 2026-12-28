@@ -1,29 +1,10 @@
 // 与网页同一套文案（Jian-Unified-System-Vue/argus/src/locales）；app.*、account.* 与 bell.* 只有手机用。
 
-"account.again" = "New password again";
-"account.birthday" = "Birthday";
-"account.change_password" = "Change Password";
-"account.changed_on" = "Changed {d}";
-"account.everywhere" = "Sign out other devices";
-"account.everywhere_hint" = "Apollo is signed out everywhere else.";
-"account.family" = "Last name";
-"account.gate" = "Confirm your password before changing your account.";
-"account.given" = "First name";
+"account.gate" = "Confirm your password first.";
 "account.made_on" = "Created {d}";
-"account.middle" = "Middle name (optional)";
-"account.mismatch" = "The new passwords don’t match.";
-"account.name" = "Name";
-"account.new_password" = "New password";
 "account.no_tokens" = "No tokens.";
-"account.old_password" = "Current password";
 "account.open" = "Continue";
-"account.rule" = "8 to 128 characters, with uppercase, lowercase, a number and a symbol.";
-"account.same" = "The new password must differ from the current one.";
 "account.token_drop" = "Delete the token {name}?";
-"account.token_drop_body" = "Anything still using it loses access right away.";
-"account.tokens" = "Trusted tokens";
-"account.unset" = "Not set";
-"account.wrong_old" = "That current password isn’t right.";
 
 "add.command" = "One command";
 "add.connect" = "Connect";
@@ -363,8 +344,6 @@
 "service.today" = "Today";
 "service.waiting_body" = "Waiting for the first result.";
 
-"settings.account" = "Account";
-"settings.account_sub" = "Managed in Apollo";
 "settings.add" = "Add";
 "settings.add_channel" = "Add Channel";
 "settings.add_rule" = "Add Rule";
@@ -517,7 +496,16 @@
 "day.day" = "Day";
 "app.folded" = "Collapsed";
 "app.unfolded" = "Expanded";
-"account.personal" = "Personal info";
-"account.safety" = "Sign-in & security";
-"account.look" = "Confirm your password to see tokens";
 "service.d30" = "30 days";
+"settings.tokens" = "Tokens";
+"token.why" = "Paste a token when you add a server, and the server gets a key of its own. Tokens expire after 7 days; servers you've already added keep working.";
+"token.until" = "expires {d}";
+"token.shared" = "also works in other apps";
+"token.look" = "Confirm your password to see them";
+"token.new" = "New token";
+"token.made" = "Token created";
+"token.make" = "Create";
+"token.once" = "This token is shown only once. Copy it now.";
+"token.name_hint" = "Say what it's for, so you recognize it later.";
+"token.drop_body" = "Installs still using it will fail. Servers you've already added keep working.";
+"token.drop_shared" = "It also works in other apps, which will lose access right away. Servers you've already added keep working.";

@@ -67,7 +67,7 @@ final class ArgusMacUITests: XCTestCase {
         window.typeKey("4", modifierFlags: .command)
         shoot("8-incidents", window)
         let rows = window.outlines.firstMatch.cells
-        for (i, name) in [(5, "9-rules"), (6, "9-channels"), (7, "9-account")] {
+        for (i, name) in [(5, "9-rules"), (6, "9-channels"), (7, "9-tokens")] {
             hit(rows.element(boundBy: i))
             shoot(name, window)
             guard i < 7 else { continue }
@@ -82,36 +82,45 @@ final class ArgusMacUITests: XCTestCase {
         shoot("b-settings", XCUIScreen.main)
     }
 
-    /// 账户页不设门：打开就能看，保存时才在原处确认一次密码，之后不再问。
+    /// 令牌：生成时才在原处确认一次密码，令牌只显示一次；之后删除不再问。
     @MainActor
-    func testAccount() throws {
+    func testTokens() throws {
         let app = launch(), window = app.windows.firstMatch
         XCTAssert(card(app, "Tokyo Edge").waitForExistence(timeout: 30))
         hit(window.outlines.firstMatch.cells.element(boundBy: 7))
-        hit(window.buttons["account.name"])
-        shoot("d-name", window)
-        hit(window.buttons["save"])
-        let secret = window.secureTextFields.firstMatch
+        hit(window.buttons["add"])
+        hit(window.sheets.textFields.firstMatch)
+        window.typeText("osaka")
+        shoot("d-token-new", window)
+        hit(window.sheets.buttons["save"])
+        let secret = window.sheets.secureTextFields.firstMatch
         XCTAssert(secret.waitForExistence(timeout: 5))
-        shoot("d-name-proof", window)
-        let email = window.textFields.element(boundBy: 3)
+        shoot("d-token-proof", window)
+        let email = window.sheets.textFields.element(boundBy: 1)
         if email.exists {
             hit(email)
+            window.typeKey("a", modifierFlags: .command)
             window.typeText("demo@example.com")
         }
         hit(secret)
         window.typeText("wrong\n")
-        shoot("d-name-wrong", window)
+        shoot("d-token-wrong", window)
         hit(secret)
         window.typeKey("a", modifierFlags: .command)
         window.typeText("Correct-Horse-9\n")
         XCTAssert(secret.waitForNonExistence(timeout: 10))
-        shoot("d-account-known", window)
-        for what in ["birthday", "password", "sign-out"] {
-            hit(window.buttons["account.\(what)"])
-            shoot("d-\(what)", window)
-            window.typeKey(.escape, modifierFlags: [])
-        }
+        shoot("d-token-made", window)
+        window.typeKey(.escape, modifierFlags: [])
+        let drops = window.buttons.matching(identifier: "drop")
+        XCTAssert(drops.firstMatch.waitForExistence(timeout: 10))
+        shoot("d-tokens", window)
+        let before = drops.count
+        hit(drops.firstMatch)
+        shoot("d-token-drop", window)
+        hit(window.sheets.buttons["save"])
+        XCTAssert(secret.waitForNonExistence(timeout: 1))
+        sleep(2)
+        XCTAssertEqual(drops.count, before - 1)
     }
 
     /// 窗口关了，菜单栏里还在。

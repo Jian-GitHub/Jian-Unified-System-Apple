@@ -1,29 +1,10 @@
 // 与网页同一套文案（Jian-Unified-System-Vue/argus/src/locales）；app.*、account.* 与 bell.* 只有手机用。
 
-"account.again" = "再输一次新密码";
-"account.birthday" = "生日";
-"account.change_password" = "更改密码";
-"account.changed_on" = "{d} 改过";
-"account.everywhere" = "退出其他设备";
-"account.everywhere_hint" = "其他地方登录着的 Apollo 都要重新登录。";
-"account.family" = "姓";
-"account.gate" = "改账户之前，先确认密码。";
-"account.given" = "名";
+"account.gate" = "先确认密码。";
 "account.made_on" = "{d} 生成";
-"account.middle" = "中间名（可选）";
-"account.mismatch" = "两次输入的新密码不一样。";
-"account.name" = "姓名";
-"account.new_password" = "新密码";
 "account.no_tokens" = "没有令牌。";
-"account.old_password" = "现在的密码";
 "account.open" = "继续";
-"account.rule" = "8 到 128 个字符，要有大写、小写、数字和符号。";
-"account.same" = "新密码不能和现在的一样。";
 "account.token_drop" = "删除令牌 {name}？";
-"account.token_drop_body" = "还在用它的程序会立刻失去权限。";
-"account.tokens" = "受信任的令牌";
-"account.unset" = "未填写";
-"account.wrong_old" = "现在的密码不对。";
 
 "add.command" = "一行命令";
 "add.connect" = "连接";
@@ -363,8 +344,6 @@
 "service.today" = "今天";
 "service.waiting_body" = "正在等待第一次探测的结果。";
 
-"settings.account" = "账户";
-"settings.account_sub" = "在 Apollo 管理";
 "settings.add" = "添加";
 "settings.add_channel" = "添加通知渠道";
 "settings.add_rule" = "添加规则";
@@ -517,7 +496,16 @@
 "day.day" = "日";
 "app.folded" = "已收起";
 "app.unfolded" = "已展开";
-"account.personal" = "个人信息";
-"account.safety" = "登录和安全";
-"account.look" = "确认密码后查看令牌";
 "service.d30" = "30 天";
+"settings.tokens" = "令牌";
+"token.why" = "添加服务器时粘贴一枚令牌，换来那台服务器自己的密钥。令牌 7 天后到期，已经添加的服务器不受影响。";
+"token.until" = "{d} 到期";
+"token.shared" = "也能用于其他应用";
+"token.look" = "确认密码后查看";
+"token.new" = "生成令牌";
+"token.made" = "令牌已生成";
+"token.make" = "生成";
+"token.once" = "令牌只显示这一次，现在就复制。";
+"token.name_hint" = "写清给谁用，以后好认。";
+"token.drop_body" = "还没用完的安装会失败，已经添加的服务器不受影响。";
+"token.drop_shared" = "它也能用于其他应用，删除后那边会立刻失去权限。已经添加的服务器不受影响。";

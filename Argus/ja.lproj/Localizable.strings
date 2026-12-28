@@ -1,29 +1,10 @@
 // 与网页同一套文案（Jian-Unified-System-Vue/argus/src/locales）；app.*、account.* 与 bell.* 只有手机用。
 
-"account.again" = "新しいパスワード（確認）";
-"account.birthday" = "誕生日";
-"account.change_password" = "パスワードを変更";
-"account.changed_on" = "{d} に変更";
-"account.everywhere" = "ほかのデバイスからサインアウト";
-"account.everywhere_hint" = "ほかの場所の Apollo はすべてサインアウトされます。";
-"account.family" = "姓";
-"account.gate" = "アカウントを変更する前に、パスワードを確認します。";
-"account.given" = "名";
+"account.gate" = "先にパスワードを確認してください。";
 "account.made_on" = "{d} に作成";
-"account.middle" = "ミドルネーム（任意）";
-"account.mismatch" = "新しいパスワードが一致しません。";
-"account.name" = "名前";
-"account.new_password" = "新しいパスワード";
 "account.no_tokens" = "トークンはありません。";
-"account.old_password" = "現在のパスワード";
 "account.open" = "続ける";
-"account.rule" = "8～128 文字。大文字、小文字、数字、記号をすべて含めてください。";
-"account.same" = "現在と同じパスワードは使えません。";
 "account.token_drop" = "トークン {name} を削除しますか？";
-"account.token_drop_body" = "使用中のプログラムはすぐにアクセスできなくなります。";
-"account.tokens" = "信頼済みトークン";
-"account.unset" = "未設定";
-"account.wrong_old" = "現在のパスワードが違います。";
 
 "add.command" = "コマンド 1 行";
 "add.connect" = "接続";
@@ -363,8 +344,6 @@
 "service.today" = "今日";
 "service.waiting_body" = "最初の結果を待っています。";
 
-"settings.account" = "アカウント";
-"settings.account_sub" = "Apollo で管理";
 "settings.add" = "追加";
 "settings.add_channel" = "通知先を追加";
 "settings.add_rule" = "ルールを追加";
@@ -517,7 +496,16 @@
 "day.day" = "日";
 "app.folded" = "折りたたみ";
 "app.unfolded" = "展開中";
-"account.personal" = "個人情報";
-"account.safety" = "ログインとセキュリティ";
-"account.look" = "パスワードを確認してトークンを表示";
 "service.d30" = "30日";
+"settings.tokens" = "トークン";
+"token.why" = "サーバーを追加するときにトークンを貼り付けると、そのサーバー専用のキーに交換されます。トークンは7日で期限切れになりますが、追加済みのサーバーには影響しません。";
+"token.until" = "{d} に期限切れ";
+"token.shared" = "ほかのアプリでも使用可";
+"token.look" = "パスワードを確認して表示";
+"token.new" = "トークンを生成";
+"token.made" = "トークンを生成しました";
+"token.make" = "生成";
+"token.once" = "トークンが表示されるのは今回だけです。今すぐコピーしてください。";
+"token.name_hint" = "後で見分けられるように、用途を書いてください。";
+"token.drop_body" = "このトークンを使っている途中のインストールは失敗します。追加済みのサーバーには影響しません。";
+"token.drop_shared" = "ほかのアプリでも使えるトークンです。削除すると、そのアプリはすぐに権限を失います。追加済みのサーバーには影響しません。";

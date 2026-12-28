@@ -1,29 +1,10 @@
 // 与网页同一套文案（Jian-Unified-System-Vue/argus/src/locales）；app.*、account.* 与 bell.* 只有手机用。
 
-"account.again" = "새 비밀번호 다시 입력";
-"account.birthday" = "생일";
-"account.change_password" = "비밀번호 변경";
-"account.changed_on" = "{d} 변경";
-"account.everywhere" = "다른 기기에서 로그아웃";
-"account.everywhere_hint" = "다른 곳에 로그인된 Apollo가 모두 로그아웃됩니다.";
-"account.family" = "성";
-"account.gate" = "계정을 변경하기 전에 비밀번호를 확인합니다.";
-"account.given" = "이름";
+"account.gate" = "먼저 비밀번호를 확인하세요.";
 "account.made_on" = "{d} 생성";
-"account.middle" = "중간 이름 (선택)";
-"account.mismatch" = "새 비밀번호가 서로 다릅니다.";
-"account.name" = "이름";
-"account.new_password" = "새 비밀번호";
 "account.no_tokens" = "토큰이 없습니다.";
-"account.old_password" = "현재 비밀번호";
 "account.open" = "계속";
-"account.rule" = "8~128자이며 대문자, 소문자, 숫자, 기호를 모두 포함해야 합니다.";
-"account.same" = "현재 비밀번호와 달라야 합니다.";
 "account.token_drop" = "토큰 {name}을(를) 삭제할까요?";
-"account.token_drop_body" = "아직 이 토큰을 쓰는 프로그램은 바로 접근할 수 없게 됩니다.";
-"account.tokens" = "신뢰하는 토큰";
-"account.unset" = "설정 안 함";
-"account.wrong_old" = "현재 비밀번호가 올바르지 않습니다.";
 
 "add.command" = "명령 한 줄";
 "add.connect" = "연결";
@@ -363,8 +344,6 @@
 "service.today" = "오늘";
 "service.waiting_body" = "첫 결과를 기다리는 중입니다.";
 
-"settings.account" = "계정";
-"settings.account_sub" = "Apollo에서 관리";
 "settings.add" = "추가";
 "settings.add_channel" = "알림 채널 추가";
 "settings.add_rule" = "규칙 추가";
@@ -517,7 +496,16 @@
 "day.day" = "일";
 "app.folded" = "접힘";
 "app.unfolded" = "펼침";
-"account.personal" = "개인정보";
-"account.safety" = "로그인 및 보안";
-"account.look" = "비밀번호 확인 후 토큰 보기";
 "service.d30" = "30일";
+"settings.tokens" = "토큰";
+"token.why" = "서버를 추가할 때 토큰을 붙여 넣으면 그 서버만의 키로 교환됩니다. 토큰은 7일 후 만료되며, 이미 추가한 서버에는 영향이 없습니다.";
+"token.until" = "{d} 만료";
+"token.shared" = "다른 앱에서도 사용 가능";
+"token.look" = "비밀번호 확인 후 보기";
+"token.new" = "토큰 생성";
+"token.made" = "토큰을 생성했습니다";
+"token.make" = "생성";
+"token.once" = "토큰은 이번 한 번만 표시됩니다. 지금 복사하세요.";
+"token.name_hint" = "나중에 알아볼 수 있게 용도를 적으세요.";
+"token.drop_body" = "이 토큰으로 진행 중인 설치는 실패합니다. 이미 추가한 서버에는 영향이 없습니다.";
+"token.drop_shared" = "다른 앱에서도 쓰는 토큰이라 삭제하면 그 앱은 바로 권한을 잃습니다. 이미 추가한 서버에는 영향이 없습니다.";

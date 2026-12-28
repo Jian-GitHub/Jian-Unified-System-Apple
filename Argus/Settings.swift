@@ -1,4 +1,4 @@
-// 设置：出事时怎么让手机响、去管理什么、我是谁、退出。
+// 设置：出事时怎么让手机响、去管理什么、退出登录。
 // 自己的应用要付费的开发者账号才收得到苹果的推送，所以响铃借用 App Store 里的 Bark；点开通知由 argus:// 回到这里。
 
 import SwiftUI
@@ -31,10 +31,7 @@ struct SettingsView: View {
                 }
                 .card(0)
             }
-            Block(t("settings.account")) {
-                go(.account, argus.person?.full ?? "", "person.crop.circle").accessibilityIdentifier("account").card(0)
-                Button(t("settings.sign_out")) { leaving = true }.buttonStyle(Boxed(red: true, wide: true))
-            }
+            Button(t("settings.sign_out")) { leaving = true }.buttonStyle(Boxed(red: true, wide: true))
         }
         .page()
         .task { await load() }

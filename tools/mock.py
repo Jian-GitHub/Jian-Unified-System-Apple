@@ -13,10 +13,10 @@ CLOUDFLARE = {"connected": False}
 HOSTS = [{"host": h, "hits": n, "state": s} for h, n, s in [("api.example.com", 61204, "gateway"), ("shop.example.com", 8211, "nginx"), ("blog.example.com", 3416, "on"),
                                                             ("status.example.com", 1523, "on"), ("old-name-of-the-shop.example.com", 412, "off"), ("www.example.com", 88, "on")]]
 PASSWORD, EDIT = "Correct-Horse-9", "demo-edit"
-ACCOUNT = {"id": "1", "given_name": "明", "middle_name": "", "family_name": "林", "avatar": "", "birthday_year": 1990, "birthday_month": 5, "birthday_day": 4,
-           "notification_email": "", "locate": "NZ", "language": "zh", "create_time": "2026-01-01T00:00:00Z", "last_login_time": ""}
-TOKENS = [{"id": "11", "value": "", "name": "Argus · tokyo", "date": {"year": 2026, "month": 12, "day": 27}},
-          {"id": "12", "value": "", "name": "9F3A1", "date": {"year": 2026, "month": 12, "day": 20}}]
+_soon = time.gmtime(time.time() + 5 * 86400)
+SOON = {"year": _soon.tm_year, "month": _soon.tm_mon, "day": _soon.tm_mday}
+TOKENS = [{"id": "11", "value": "", "name": "tokyo-edge", "date": {"year": 2026, "month": 12, "day": 27}, "expires": SOON, "scope": [2]},
+          {"id": "12", "value": "", "name": "9F3A1", "date": {"year": 2026, "month": 12, "day": 25}, "expires": SOON, "scope": [2, 4]}]
 
 
 # 事件多到要翻页：把录下的那几件按天往前抄
@@ -118,7 +118,7 @@ class Mock(BaseHTTPRequestHandler):
                 self.say(None, 404)
 
     def account(self, path, body):
-        """Apollo 那一边：登录换码、账户资料。"""
+        """Apollo 那一边：登录换码、令牌。"""
         if path == "account/app/login":
             if body.get("password") == "slow-down":
                 return self.say(None, 429)
@@ -128,26 +128,16 @@ class Mock(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer demo-account":
             return self.say(None, 401)
         match path.rsplit("/", 1)[-1]:
-            case "GetUserInfo":
-                return self.say(ACCOUNT)
-            case "GetUserSecurityInfo":
-                return self.say({"contacts": [{"id": "1", "value": "demo@example.com", "type": 1, "phoneRegion": "", "primary": True}],
-                                 "passwordUpdatedDate": {"year": 2026, "month": 10, "day": 3}, "accountSecurityTokenNum": len(TOKENS), "passkeysNum": 1,
-                                 "thirdPartyAccounts": {"github": True, "google": False}})
             case "authorize":
                 return self.bare({"code": "demo-code"})
-            case "UpdateName":
-                ACCOUNT.update(body)
-            case "UpdateBirthday":
-                ACCOUNT.update({f"birthday_{k}": v for k, v in body.items()})
             case "GetTenSubsystemTokens":
                 return self.say({"tokens": TOKENS if body["page"] == 1 else []})
+            case "GenerateSubsystemToken":
+                made = {"id": str(20 + len(TOKENS)), "name": body["name"], "date": {"year": 2026, "month": 12, "day": 28}, "expires": SOON, "scope": body["scope"]}
+                TOKENS.insert(0, {**made, "value": ""})
+                return self.say({"token": {**made, "value": "eyJhbGciOiJFZERTQSJ9." + "demo" * 40}})
             case "RemoveSubsystemToken":
                 TOKENS[:] = [t for t in TOKENS if t["id"] != body["id"]]
-            case "ChangePassword":
-                if body["current_password"] != PASSWORD:
-                    return self.say(None, 401)
-                return self.say({"ok": True, "token": "demo-account"})
         self.say({"ok": True})
 
     def write(self, parts, body):

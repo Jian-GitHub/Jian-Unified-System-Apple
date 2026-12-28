@@ -553,7 +553,8 @@ struct Sheet<Content: View>: View {
     /// 左边红的那个：点两下才删。
     var remove: Remove?
     var side: Side?
-    /// 做完就关。
+    /// 平时做完就关。给了这个就不自己关，变成 true 时只剩一个“完成”。
+    var finished: Bool?
     var work: () async throws -> Void
     @ViewBuilder var content: Content
 
@@ -575,8 +576,12 @@ struct Sheet<Content: View>: View {
                 .buttonStyle(Boxed()).disabled(!ready)
             }
         } actions: {
-            Button(t("common.cancel")) { dismiss() }.buttonStyle(Boxed())
-            Button { go(work) } label: { Working(text: save, busy: busy) }.buttonStyle(Boxed(main: true, red: red)).disabled(!ready).keyboardShortcut(.defaultAction).accessibilityIdentifier("save")
+            if finished == true {
+                Button(t("common.done")) { dismiss() }.buttonStyle(Boxed(main: true)).keyboardShortcut(.defaultAction)
+            } else {
+                Button(t("common.cancel")) { dismiss() }.buttonStyle(Boxed())
+                Button { go(work) } label: { Working(text: save, busy: busy) }.buttonStyle(Boxed(main: true, red: red)).disabled(!ready).keyboardShortcut(.defaultAction).accessibilityIdentifier("save")
+            }
         }
     }
 
@@ -586,7 +591,7 @@ struct Sheet<Content: View>: View {
             defer { busy = false }
             do {
                 try await work()
-                dismiss()
+                if finished == nil { dismiss() }
             } catch {
                 (failure, asking) = (told(error), false)
             }
