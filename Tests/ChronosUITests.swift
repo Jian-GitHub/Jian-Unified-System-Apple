@@ -15,6 +15,7 @@ final class ChronosUITests: XCTestCase {
 
         let before = clock.label
         sleep(2)
+        XCTAssertFalse(before.isEmpty)
         XCTAssertNotEqual(clock.label, before, "钟在走")
 
         let dark = try isDark(app)

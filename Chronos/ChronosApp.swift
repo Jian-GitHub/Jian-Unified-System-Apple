@@ -28,7 +28,7 @@ struct ChronosApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        Window("Chronos", id: "clock") {
+        Window("Chronos", id: "main") {
             ClockView(choices: choices).frame(minWidth: 320, minHeight: 200)
         }
         .windowStyle(.hiddenTitleBar)
