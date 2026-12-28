@@ -50,9 +50,9 @@ struct Orbits {
         }
 
         // 摆进框里，再把叠着的盒子沿着叠得少的那个方向推开
-        let half = boxes.map { CGSize(width: $0.size.width / 2, height: $0.size.height / 2) }
+        let half = boxes.map { CGSize(width: $0.size.width / 2, height: $0.size.height / 2) }, edge: CGFloat = 10
         func fit(_ v: CGFloat, _ low: CGFloat, _ high: CGFloat, _ h: CGFloat, _ side: CGFloat) -> CGFloat {
-            high - low < 1 ? side / 2 : h + (v - low) / (high - low) * max(0, side - 2 * h)
+            high - low < 1 ? side / 2 : h + edge + (v - low) / (high - low) * max(0, side - 2 * (h + edge))
         }
         let (x0, x1) = (at.map(\.x).min()!, at.map(\.x).max()!), (y0, y1) = (at.map(\.y).min()!, at.map(\.y).max()!)
         for i in 0..<n {
@@ -74,8 +74,8 @@ struct Orbits {
                 }
             }
             for i in 0..<n {
-                at[i].x = min(max(at[i].x, half[i].width), max(half[i].width, room.width - half[i].width))
-                at[i].y = min(max(at[i].y, half[i].height), max(half[i].height, room.height - half[i].height))
+                at[i].x = min(max(at[i].x, half[i].width + edge), max(half[i].width + edge, room.width - half[i].width - edge))
+                at[i].y = min(max(at[i].y, half[i].height + edge), max(half[i].height + edge, room.height - half[i].height - edge))
             }
         }
         for (i, b) in boxes.enumerated() { spots[b.id] = at[i] }

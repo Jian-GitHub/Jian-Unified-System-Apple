@@ -117,15 +117,17 @@ final class Ribbons: MTKView {
         float2 p = float2(i & 1, i >> 1);
         return { float4(p * 2.0 - 1.0, 0.0, 1.0), p };
     }
-    static float grain(float2 p) {
-        p = fract(p * float2(123.34, 456.21));
+    // 格点用整数传：编译器会重排浮点运算，同一个点从两边算出不同的值，画面就裂成方块
+    static float grain(int2 at) {
+        float2 p = fract(float2(at) * float2(123.34, 456.21));
         p += dot(p, p + 45.32);
         return fract(p.x * p.y);
     }
     static float noise(float2 p) {
         float2 i = floor(p), f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(grain(i), grain(i + float2(1, 0)), f.x), mix(grain(i + float2(0, 1)), grain(i + 1.0), f.x), f.y);
+        int2 at = int2(i);
+        return mix(mix(grain(at), grain(at + int2(1, 0)), f.x), mix(grain(at + int2(0, 1)), grain(at + 1), f.x), f.y);
     }
     static float fbm(float2 p) {
         float value = 0.0, much = 0.5;
