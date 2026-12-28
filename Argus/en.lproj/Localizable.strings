@@ -72,6 +72,7 @@
 "app.password" = "Password";
 "app.plan" = "Plan or note";
 "app.region" = "Region code";
+"app.region_hint" = "The region code sets the flag and the position on the globe. Higher sort numbers come first.";
 "app.sign_in" = "Sign In";
 "app.sign_out_sure" = "This iPhone will stop receiving alerts.";
 "app.too_many" = "Too many tries. Wait 15 minutes, then try again.";
@@ -131,7 +132,6 @@
 "form.name" = "Name";
 "form.number" = "Enter a number.";
 "form.sort" = "Order";
-"form.sort_hint" = "Higher numbers come first.";
 
 "incident.around" = "The time around the event. Gaps mean no data.";
 "incident.around_mark" = "The time around the event. The dashed line is the alert threshold.";

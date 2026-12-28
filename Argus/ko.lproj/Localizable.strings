@@ -72,6 +72,7 @@
 "app.password" = "비밀번호";
 "app.plan" = "요금제 또는 메모";
 "app.region" = "지역 코드";
+"app.region_hint" = "지역 코드가 국기와 지구본 위의 위치를 정합니다. 정렬 숫자가 클수록 앞에 옵니다.";
 "app.sign_in" = "로그인";
 "app.sign_out_sure" = "로그아웃하면 이 iPhone에서 더 이상 알림을 받지 않습니다.";
 "app.too_many" = "시도 횟수가 너무 많습니다. 15분 뒤에 다시 시도하세요.";
@@ -131,7 +132,6 @@
 "form.name" = "이름";
 "form.number" = "숫자를 입력하세요.";
 "form.sort" = "정렬 순서";
-"form.sort_hint" = "숫자가 클수록 앞에 옵니다.";
 
 "incident.around" = "발생 전후의 추이입니다. 끊긴 부분은 데이터가 없습니다.";
 "incident.around_mark" = "발생 전후의 추이입니다. 점선은 알림 기준입니다.";

@@ -72,6 +72,7 @@
 "app.password" = "パスワード";
 "app.plan" = "プランまたはメモ";
 "app.region" = "地域コード";
+"app.region_hint" = "地域コードで国旗と地球上の位置が決まります。並び順は大きい数字が先です。";
 "app.sign_in" = "サインイン";
 "app.sign_out_sure" = "サインアウトすると、このiPhoneに通知が届かなくなります。";
 "app.too_many" = "試行回数が多すぎます。15 分ほど待ってからもう一度お試しください。";
@@ -131,7 +132,6 @@
 "form.name" = "名前";
 "form.number" = "数字を入力してください。";
 "form.sort" = "並び順";
-"form.sort_hint" = "大きい数字が先に並びます。";
 
 "incident.around" = "発生前後の推移です。途切れた部分はデータがありません。";
 "incident.around_mark" = "発生前後の推移です。破線はしきい値です。";

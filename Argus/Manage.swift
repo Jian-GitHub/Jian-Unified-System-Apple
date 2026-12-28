@@ -197,7 +197,7 @@ struct ServerForm: View {
                 Labeled(t("app.region"), $draft.region, "JP").textInputAutocapitalization(.characters).autocorrectionDisabled()
                 Labeled(t("app.plan"), $draft.plan, "4C 24G 200G")
                 Whole(t("form.sort"), $draft.sort)
-            } footer: { Text(t("form.sort_hint")) }
+            } footer: { Text(t("app.region_hint")) }
             Section {
                 Toggle(t("server.fact.expires"), isOn: .init { expires != nil } set: { expires = $0 ? .now : nil })
                 if let day = expires {

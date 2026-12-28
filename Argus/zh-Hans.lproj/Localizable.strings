@@ -72,6 +72,7 @@
 "app.password" = "密码";
 "app.plan" = "套餐或备注";
 "app.region" = "地区代码";
+"app.region_hint" = "地区代码决定国旗和在地球上的位置。排序数字大的排前面。";
 "app.sign_in" = "登录";
 "app.sign_out_sure" = "退出后，这台手机不再收到告警。";
 "app.too_many" = "试的次数太多了，过一刻钟再来。";
@@ -131,7 +132,6 @@
 "form.name" = "名称";
 "form.number" = "写一个数字。";
 "form.sort" = "排序权重";
-"form.sort_hint" = "数字大的排前面。";
 
 "incident.around" = "事发前后这段时间。线断开的地方没有数据。";
 "incident.around_mark" = "事发前后这段时间，虚线是告警的阈值。";
