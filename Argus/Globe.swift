@@ -440,7 +440,7 @@ struct OriginView: View {
                 Divider()
                 FlowLayout(spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Text(total, format: .number).font(.title2.weight(.semibold)).monospacedDigit()
+                        SummaryCount(value: total).font(.title2.weight(.semibold))
                         Text(t("traffic.globe.sum", ["m": String(lands.count)])).font(.caption).foregroundStyle(Color.quiet)
                     }
                     .accessibilityElement(children: .combine)

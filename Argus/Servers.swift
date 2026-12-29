@@ -220,6 +220,7 @@ extension Server {
 
 struct ServerCard: View {
     @Environment(Argus.self) private var argus
+    @Environment(\.accessibilityReduceMotion) private var still
     var server: Server
     var movable: Bool
 
@@ -306,8 +307,13 @@ struct ServerCard: View {
             }
             Text(Say.percent(v, 0)).font(.caption.weight(.semibold)).monospacedDigit()
             Capsule().fill(Color.quiet.opacity(0.22)).frame(height: 3).overlay(alignment: .leading) {
-                GeometryReader { g in
-                    Capsule().fill(v > 90 ? Color.down : v > 70 ? .warn : .up).frame(width: max(2, g.size.width * v / 100))
+                if server.state != nil {
+                    GeometryReader { g in
+                        let level = min(100, max(0, v))
+                        Capsule().fill(level > 90 ? Color.down : level > 70 ? .warn : .up)
+                            .frame(width: min(g.size.width, max(2, g.size.width * level / 100)))
+                            .animation(still ? nil : .easeOut(duration: 0.24), value: level)
+                    }
                 }
             }
             .padding(.top, Room.wide ? 4 : 0)

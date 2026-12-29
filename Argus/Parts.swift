@@ -350,6 +350,18 @@ struct Facts: View {
     }
 }
 
+/// 地球和概览卡的总数。直接显示第一笔读数，只在数值变化时过渡。
+struct SummaryCount: View {
+    @Environment(\.accessibilityReduceMotion) private var still
+    let value: Int
+
+    var body: some View {
+        Text(value, format: .number).monospacedDigit()
+            .contentTransition(still ? .identity : .numericText(value: Double(value)))
+            .animation(still ? nil : .easeOut(duration: 0.24), value: value)
+    }
+}
+
 /// 总数卡；点了就只看那些。
 struct Tile: View {
     var title: String
@@ -364,7 +376,7 @@ struct Tile: View {
                 Text(title).font(.caption).foregroundStyle(Color.quiet).lineLimit(1).minimumScaleFactor(0.8)
                 HStack(spacing: 7) {
                     Dot(color: color)
-                    Text(n, format: .number).font(.title3.weight(.semibold)).monospacedDigit()
+                    SummaryCount(value: n).font(.title3.weight(.semibold))
                 }
                 .frame(minHeight: 28)
             }
