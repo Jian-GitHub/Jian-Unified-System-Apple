@@ -84,6 +84,21 @@ struct Way {
         self.init(x: cos(a) * sin(o), y: sin(a), z: cos(a) * cos(o))
     }
 
+    /// 地心指向太阳的方向，与网页的 solar.ts 共用同一套算法。
+    /// https://aa.usno.navy.mil/faq/sun_approx · https://aa.usno.navy.mil/faq/GAST
+    static func sun(at date: Date) -> Way {
+        let rad = Double.pi / 180
+        let days = (date.timeIntervalSince1970 - 946_728_000) / 86_400  // 从 2000-01-01 12:00 UTC 起算
+        let anomaly = (357.529 + 0.98560028 * days) * rad
+        let longitude = (280.459 + 0.98564736 * days + 1.915 * sin(anomaly) + 0.020 * sin(2 * anomaly)) * rad
+        let tilt = (23.439 - 0.00000036 * days) * rad
+
+        // 先从黄道转到赤道，再按格林尼治恒星时转入随地球自转的坐标系。
+        let east = sin(longitude) * cos(tilt), north = sin(longitude) * sin(tilt), front = cos(longitude)
+        let angle = (18.697375 + 24.065709824279 * days) * 15 * rad
+        return Way(x: east * cos(angle) - front * sin(angle), y: north, z: east * sin(angle) + front * cos(angle))
+    }
+
     static func * (a: Way, k: Double) -> Way { .init(x: a.x * k, y: a.y * k, z: a.z * k) }
     static func + (a: Way, b: Way) -> Way { .init(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z) }
 
@@ -135,7 +150,8 @@ final class Spin {
     static func near(_ d: Double) -> Double { d - 360 * (d / 360).rounded() }
 
     func step(_ now: Date, drift: Bool, still: Bool) {
-        let dt = min(0.1, last.map { now.timeIntervalSince($0) } ?? 0)
+        // 系统时钟可能倒拨，不能让聚焦插值倒着走。
+        let dt = min(0.1, max(0, last.map { now.timeIntervalSince($0) } ?? 0))
         last = now
         if let g = goal {
             let k = still ? 1 : 1 - exp(-dt / 0.16)
@@ -175,16 +191,29 @@ struct Globe: View {
     @State private var strokes = 0
 
     private var hue: Color { .series[0] }
-    private var page: Color { Color(0xFFFFFF, 0x10141D) }
+    private static let page = Color(0xFFFFFF, 0x10141D)
+    private static let ice = Color(0x73C6FF, 0x73C6FF)
+    private static let sky = Color(0x257DE0, 0x61B3FF)
+    private static let midnight = Color(0x06142E, 0x06142E)
+    private static let dusk = Color(0xFFB067, 0xFFB067)
+    private static let gold = Color(0xFFDA89, 0xFFDA89)
+    private static let daySea = Gradient(colors: [Color(0xF2FBFF, 0x336488), Color(0xBDDDF8, 0x19416A)])
+    private static let nightSea = Gradient(colors: [Color(0x102B50, 0x102B50), midnight])
+    private static let dayLand = Color(0x5983AE, 0xD5ECFF)
+    private static let nightLand = Color(0x9ACAF5, 0x9ACAF5).opacity(0.33)
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 40, paused: still || phase != .active)) { time in
-            Canvas { g, size in
-                _ = strokes
-                spin.step(time.date, drift: land == nil, still: still)
-                paint(&g, size, time.date.timeIntervalSinceReferenceDate)
+        // 同时只用一种时钟。减少动态时，地球静止，但太阳仍随真实时间走。
+        ZStack {
+            if phase != .active {
+                globe(at: .now)
+            } else if still {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in globe(at: .now) }
+            } else {
+                TimelineView(.animation(minimumInterval: 1 / 40)) { time in globe(at: time.date) }
             }
         }
+        .clipped()
         .overlay { Hand(pan: pan, pinch: pinch, tap: tap) }
         .frame(height: Room.globe)
         .accessibilityElement()
@@ -193,11 +222,20 @@ struct Globe: View {
             home()
             if let land { spin.face(rows.filter { $0.land == land }) }
             if let g = spin.goal { (spin.lat, spin.lon, spin.goal) = (g.lat, g.lon, nil) }
+            if still { strokes += 1 }
         }
         .onChange(of: land) { _, land in
             spin.rest = .now + 4
             if let land { spin.face(rows.filter { $0.land == land }) }
             strokes += 1
+        }
+    }
+
+    private func globe(at date: Date) -> some View {
+        Canvas { g, size in
+            _ = strokes
+            if phase == .active { spin.step(date, drift: land == nil, still: still) }
+            paint(&g, size, date)
         }
     }
 
@@ -238,31 +276,78 @@ struct Globe: View {
     private var shown: [Origin] { rows.filter { $0.known && (land == nil || $0.land == land) } }
     private func radius(_ size: CGSize) -> Double { min(size.width, size.height) * 0.43 * spin.zoom }
     /// 朝着人的这一面上，各个城市画在哪里、多大；来得多的在前。
-    private func spots(_ size: CGSize) -> [(at: CGPoint, r: Double, of: Origin)] {
+    private func spots(_ size: CGSize) -> [(at: CGPoint, r: Double, of: Origin, way: Way)] {
         let r = radius(size), top = Double(max(1, shown.first?.n ?? 1))
         return shown.compactMap { x in
             let v = spin.turn(Way(lat: x.lat, lon: x.lon))
             guard v.z > 0.03 else { return nil }
-            return (.init(x: size.width / 2 + v.x * r, y: size.height / 2 - v.y * r), 2.5 + (Double(x.n) / top).squareRoot() * 6, x)
+            return (.init(x: size.width / 2 + v.x * r, y: size.height / 2 - v.y * r), 2.5 + (Double(x.n) / top).squareRoot() * 6, x, v)
         }
     }
 
-    private func paint(_ g: inout GraphicsContext, _ size: CGSize, _ now: Double) {
+    /// 屏幕上朝太阳的方向为局部 +x。晨昏线在正投影下是半个椭圆：
+    /// x = -sun.z × √(r² - y²)。沿球缘左半圆返回，就围出了背光的一面。
+    private static func twilight(radius r: Double, z: Double) -> (edge: Path, night: Path) {
+        var edge = Path()
+        if abs(z) < 1e-8 {
+            edge.move(to: .init(x: 0, y: -r))
+            edge.addLine(to: .init(x: 0, y: r))
+        } else {
+            edge.addArc(center: .zero, radius: r, startAngle: .degrees(-90), endAngle: .degrees(90),
+                        clockwise: false, transform: .init(scaleX: -z, y: 1))
+        }
+        var night = edge
+        night.addArc(center: .zero, radius: r, startAngle: .degrees(90), endAngle: .degrees(270), clockwise: false)
+        night.closeSubpath()
+        return (edge, night)
+    }
+
+    private func ocean(_ context: GraphicsContext, _ center: CGPoint, _ r: Double, _ sun: Way) {
+        var g = context
+        g.translateBy(x: center.x, y: center.y)
+        g.rotate(by: .radians(atan2(-sun.y, sun.x)))
+        let globe = Path(ellipseIn: .init(x: -r, y: -r, width: 2 * r, height: 2 * r))
+        let reach = hypot(sun.x, sun.y)
+        let bright = CGPoint(x: r * 0.62 * reach, y: 0)
+        g.fill(globe, with: .radialGradient(Self.daySea, center: bright, startRadius: 0, endRadius: 1.5 * r))
+        let shade = GraphicsContext.Shading.radialGradient(Self.nightSea, center: .zero, startRadius: 0, endRadius: r)
+        if reach < 1e-8 {
+            if sun.z < 0 { g.fill(globe, with: shade) }
+            return
+        }
+        let (edge, dark) = Self.twilight(radius: r, z: sun.z)
+        g.clip(to: globe)
+        g.fill(dark, with: shade)
+        // 几层同心描边只沿晨昏线铺开，不必每帧模糊整张画布。
+        let strength = min(1, reach / 0.25)
+        let spread = min(24, max(6, r * 0.06))
+        for i in 1...8 {
+            let k = Double(i) / 8
+            g.stroke(edge, with: .color(Self.dusk.opacity(strength * (0.09 - k * 0.08))),
+                     style: .init(lineWidth: 2 * spread * k, lineCap: .round))
+        }
+        g.stroke(edge, with: .color(Self.gold.opacity(strength)), lineWidth: 1.1)
+    }
+
+    private func paint(_ g: inout GraphicsContext, _ size: CGSize, _ date: Date) {
         let (cx, cy, r) = (size.width / 2, size.height / 2, radius(size))
+        guard r > 0 else { return }
+        let sun = spin.turn(Way.sun(at: date))
+        let now = date.timeIntervalSinceReferenceDate
+        func night(_ v: Way) -> Bool { v.x * sun.x + v.y * sun.y + v.z * sun.z < 0 }
         func xy(_ v: Way, _ up: Double = 1) -> CGPoint { .init(x: cx + v.x * r * up, y: cy - v.y * r * up) }
         func disk(_ c: CGPoint, _ r: Double) -> Path { Path(ellipseIn: .init(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
         let middle = CGPoint(x: cx, y: cy)
 
         g.fill(disk(middle, r * 1.14), with: .radialGradient(Gradient(colors: [hue.opacity(0.2), hue.opacity(0)]), center: middle, startRadius: r * 0.92, endRadius: r * 1.14))
-        g.fill(disk(middle, r), with: .radialGradient(Gradient(colors: [Color(0xFFFFFF, 0x141A26), Color(0xDFEBFB, 0x1B2A42)]),
-                                                      center: .init(x: cx - r * 0.35, y: cy - r * 0.45), startRadius: r * 0.1, endRadius: r * 1.5))
+        ocean(g, middle, r, sun)
 
         // 陆地：按国家来得多少分几档深浅，同一档一次画完
         var lands: [String: Int] = [:]
         for x in rows where x.known { lands[x.land, default: 0] += x.n }
         let most = Double(max(1, lands.values.max() ?? 1))
         let levels = lands.mapValues { 1 + min(3, Int((Double($0) / most).squareRoot() * 4)) }
-        var layers = Array(repeating: Path(), count: 6)
+        var layers = Array(repeating: Path(), count: 12)
         let dot = r * 1.75 / 112
         for d in Land.dots {
             let v = spin.turn(d.way)
@@ -270,10 +355,14 @@ struct Globe: View {
             let p = xy(v), s = dot * (0.35 + 0.65 * v.z)
             guard p.x > -4, p.y > -4, p.x < size.width + 4, p.y < size.height + 4 else { continue }
             let level = land.map { $0 == d.land ? 5 : 0 } ?? levels[d.land] ?? 0
-            layers[level].addEllipse(in: .init(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s))
+            layers[level + (night(v) ? 6 : 0)].addEllipse(in: .init(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s))
         }
         let shades = [0, 0.42, 0.56, 0.7, 0.85, 1]
-        for (i, layer) in layers.enumerated() { g.fill(layer, with: .color(i == 0 ? .primary.opacity(0.2) : hue.opacity(shades[i]))) }
+        let faint = Self.dayLand.opacity(scheme == .dark ? 0.32 : 0.42)
+        for i in shades.indices {
+            g.fill(layers[i], with: .color(i == 0 ? faint : Self.sky.opacity(shades[i])))
+            g.fill(layers[i + 6], with: .color(i == 0 ? Self.nightLand : Self.ice.opacity(shades[i])))
+        }
 
         // 弧线：太多就只画最多的二十四个地方
         let shown = shown
@@ -281,6 +370,7 @@ struct Globe: View {
         let ends = Dictionary(homes.map { ($0.name, Way(lat: $0.lat, lon: $0.lon)) }, uniquingKeysWith: { a, _ in a })
         for (i, x) in shown.prefix(24).enumerated() {
             let a = Way(lat: x.lat, lon: x.lon)
+            let tint = night(spin.turn(a)) ? Self.ice : Self.sky
             for b in x.to.compactMap({ ends[$0] }) {
                 let angle = a.angle(b)
                 guard angle > 0.02 else { continue }
@@ -297,38 +387,46 @@ struct Globe: View {
                     return path
                 }
                 let wide = (Double(x.n) / top).squareRoot()
-                g.stroke(arc(0, 1), with: .color(hue.opacity(0.3)), style: .init(lineWidth: 1 + wide, lineCap: .round))
+                g.stroke(arc(0, 1), with: .color(tint.opacity(0.40)), style: .init(lineWidth: 1 + wide, lineCap: .round))
                 if still { continue }
                 let k = (now / 2.6 + Double(i) * 0.381).truncatingRemainder(dividingBy: 1) * 1.25
-                g.stroke(arc(max(0, k - 0.22), min(1, k)), with: .color(hue.opacity(0.95)), style: .init(lineWidth: 1.6 + wide, lineCap: .round))
+                g.stroke(arc(max(0, k - 0.22), min(1, k)), with: .color(tint.opacity(0.95)), style: .init(lineWidth: 1.6 + wide, lineCap: .round))
             }
         }
 
         var written: [CGRect] = []
-        func write(_ s: String, _ at: CGPoint, _ weight: Font.Weight) {
-            let text = g.resolve(Text(s).font(.system(size: 10, weight: weight)).foregroundStyle(.primary))
-            let size = text.measure(in: .init(width: 160, height: 20))
-            let box = CGRect(x: at.x - size.width / 2 - 3, y: at.y - size.height / 2 - 1, width: size.width + 6, height: size.height + 2)
-            guard !written.contains(where: box.intersects) else { return }
+        let bounds = CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)
+        func write(_ s: String, _ at: CGPoint, _ weight: Font.Weight, dark: Bool) {
+            guard bounds.contains(at), bounds.width > 12 else { return }
+            let ink: Color = dark ? .white : .primary
+            let text = g.resolve(Text(s).font(.system(size: 10, weight: weight)).foregroundStyle(ink))
+            let fit = text.measure(in: .init(width: min(160, bounds.width - 6), height: 14))
+            let width = ceil(fit.width) + 6, height = ceil(fit.height) + 2
+            let left = min(bounds.maxX - width, max(bounds.minX, at.x - width / 2))
+            let box = CGRect(x: left, y: at.y - height / 2, width: width, height: height)
+            guard bounds.contains(box), !written.contains(where: box.intersects) else { return }
             written.append(box)
-            g.fill(Path(roundedRect: box, cornerRadius: 4), with: .color(page.opacity(0.72)))
-            g.draw(text, at: at)
+            g.fill(Path(roundedRect: box, cornerRadius: 4), with: .color((dark ? Self.midnight : Self.page).opacity(0.88)))
+            g.draw(text, in: box.insetBy(dx: 3, dy: 1))
         }
         let spots = spots(size)
-        for (p, s, _) in spots.reversed() {
-            g.fill(disk(p, s + 3), with: .color(hue.opacity(0.22)))
-            g.fill(disk(p, s), with: .color(hue))
-            g.stroke(disk(p, s), with: .color(page), lineWidth: 1.25)
+        for (p, s, _, v) in spots.reversed() {
+            let dark = night(v), tint = dark ? Self.ice : Self.sky
+            g.fill(disk(p, s + 3), with: .color(tint.opacity(0.22)))
+            g.fill(disk(p, s), with: .color(tint))
+            g.stroke(disk(p, s), with: .color(dark ? Self.midnight : Self.page), lineWidth: 1.25)
         }
         for h in homes {
             let v = spin.turn(Way(lat: h.lat, lon: h.lon))
             guard v.z > 0.03 else { continue }
             let p = xy(v)
             g.fill(disk(p, 5), with: .color(.up))
-            g.stroke(disk(p, 5), with: .color(page), lineWidth: 1.5)
-            write(h.name, .init(x: p.x, y: p.y - 14), .semibold)
+            g.stroke(disk(p, 5), with: .color(night(v) ? Self.midnight : Self.page), lineWidth: 1.5)
+            write(h.name, .init(x: p.x, y: p.y - 14), .semibold, dark: night(v))
         }
-        for (p, s, x) in spots.prefix(land == nil ? 5 : 10) { write(x.title, .init(x: p.x, y: p.y + s + 9), .medium) }
+        for (p, s, x, v) in spots.prefix(land == nil ? 5 : 10) {
+            write(x.title, .init(x: p.x, y: p.y + s + 9), .medium, dark: night(v))
+        }
     }
 }
 
@@ -364,9 +462,20 @@ struct OriginView: View {
                         Text(t("traffic.globe.sum", ["m": String(lands.count)])).font(.caption).foregroundStyle(Color.quiet)
                     }
                     .accessibilityElement(children: .combine)
-                    HStack(spacing: 14) {
+                    FlowLayout(spacing: 14) {
                         key(.series[0], "traffic.globe.key_from")
                         if !origins.homes.isEmpty { key(.up, "traffic.globe.key_home") }
+                        HStack(spacing: 6) {
+                            Circle().fill(LinearGradient(stops: [
+                                .init(color: Color(0x102B50, 0x102B50), location: 0.45),
+                                .init(color: Color(0xFFDA89, 0xFFDA89), location: 0.45),
+                                .init(color: Color(0xFFDA89, 0xFFDA89), location: 0.55),
+                                .init(color: Color(0xBDDDF8, 0xBDDDF8), location: 0.55)
+                            ], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: 11, height: 11).rotationEffect(.degrees(25))
+                            .overlay(Circle().strokeBorder(Color.rule, lineWidth: 0.5))
+                            Text(t("traffic.globe.key_daylight")).font(.caption).foregroundStyle(Color.quiet)
+                        }
                     }
                     .padding(.top, 9)
                 }

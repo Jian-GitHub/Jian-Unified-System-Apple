@@ -34,6 +34,8 @@ open JUS.xcodeproj
 
 可以在应用内添加服务器、调整告警规则和管理令牌。
 
+在「流量 → 地球」中，金色晨昏线分隔当前的白昼和黑夜。昼夜按设备当前时间计算，切换流量统计时段不会改变光照时间。开启「减少动态效果」时，地球停止自转，昼夜每 30 秒刷新一次。
+
 ### 告警通知
 
 苹果只给付费的开发者账号开放推送，所以响铃借用 App Store 里的免费应用 [Bark](https://apps.apple.com/app/id1403753865)：Argus 后端把告警发给 Bark，
@@ -73,6 +75,7 @@ Mac 上这两把钥匙由安全隔区加密后存成文件，用第二把时不�
 | `Servers` `Services` `Incidents` `Settings` | 各自的列表与详情 |
 | `Traffic.swift` `FlowFilter.swift` | 流量页；筛选与归并 |
 | `FlowGraph.swift` `Galaxy.swift` | 流向图与星系图的布局 |
+| `Globe.swift` | 请求来源、实时昼夜、晨昏线与地球手势 |
 | `Account.swift` | 登录与令牌管理 |
 | `Passkey.swift` | 系统的通行密钥登录，入口先藏着 |
 | `Manage.swift` `Forms.swift` | 表单的外壳与服务器；服务、规则、渠道 |

@@ -402,6 +402,7 @@
 "traffic.globe.inside_why" = "From your own network, not on the map";
 "traffic.globe.key_from" = "Origin";
 "traffic.globe.key_home" = "Your servers";
+"traffic.globe.key_daylight" = "Live day & night";
 "traffic.globe.no_city" = "Unknown city";
 "traffic.globe.none" = "No requests with a known origin in this period.";
 "traffic.globe.nowhere" = "Unknown";
@@ -471,12 +472,16 @@
 "traffic.show.errors" = "Error rate";
 "traffic.show.latency" = "p95 latency";
 "traffic.show.rate" = "Requests";
+"traffic.source.mesh" = "In cluster (Istio)";
+"traffic.source.nginx" = "nginx";
 "traffic.span.1d" = "1 day";
 "traffic.span.1h" = "1 hr";
 "traffic.span.30d" = "30 days";
 "traffic.span.5m" = "5 min";
 "traffic.span.6h" = "6 hr";
 "traffic.span.7d" = "7 days";
+"traffic.state.failing" = "With errors";
+"traffic.state.fine" = "Healthy";
 "traffic.sum" = "{n} total, {v}";
 "traffic.to" = "to";
 "traffic.tone.down" = "Over 10% errors";

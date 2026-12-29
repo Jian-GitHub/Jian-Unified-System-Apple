@@ -402,6 +402,7 @@
 "traffic.globe.inside_why" = "自分のネットワークからのため、地図にはありません";
 "traffic.globe.key_from" = "発信元";
 "traffic.globe.key_home" = "あなたのサーバー";
+"traffic.globe.key_daylight" = "現在の昼夜";
 "traffic.globe.no_city" = "不明な都市";
 "traffic.globe.none" = "この期間に発信元のわかるリクエストはありません。";
 "traffic.globe.nowhere" = "不明";
@@ -471,12 +472,16 @@
 "traffic.show.errors" = "エラー率";
 "traffic.show.latency" = "p95 遅延";
 "traffic.show.rate" = "リクエスト数";
+"traffic.source.mesh" = "クラスター内（Istio）";
+"traffic.source.nginx" = "nginx";
 "traffic.span.1d" = "1 日";
 "traffic.span.1h" = "1 時間";
 "traffic.span.30d" = "30 日";
 "traffic.span.5m" = "5 分";
 "traffic.span.6h" = "6 時間";
 "traffic.span.7d" = "7 日";
+"traffic.state.failing" = "エラーあり";
+"traffic.state.fine" = "正常";
 "traffic.sum" = "{n} 件、計 {v}";
 "traffic.to" = "から";
 "traffic.tone.down" = "エラー 10% 超";

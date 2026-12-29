@@ -144,6 +144,47 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(s.turn(a).z > 0.999, "朝着哪里，哪里就在正中")
 }
 
+/// 与网页 solar.test.ts 使用同一组 UTC 时刻，检查两至、两分和均时差。
+@Test func theGlobeFollowsTheSun() throws {
+    for (date, lat, lon) in [
+        ("2026-02-11T12:00:00Z", -13.92, 3.55),
+        ("2026-03-20T12:00:00Z", -0.04, 1.86),
+        ("2026-06-21T12:00:00Z", 23.44, 0.46),
+        ("2026-09-23T00:00:00Z", 0.01, 178.13),
+        ("2026-11-03T12:00:00Z", -15.15, -4.11),
+        ("2026-12-21T12:00:00Z", -23.43, -0.49),
+    ] {
+        let sun = Way.sun(at: try Date(date, strategy: .iso8601))
+        #expect(abs(sun.x * sun.x + sun.y * sun.y + sun.z * sun.z - 1) < 1e-12)
+        #expect(abs(asin(sun.y) * 180 / .pi - lat) < 0.05)
+        #expect(abs(atan2(sun.x, sun.z) * 180 / .pi - lon) < 0.05)
+    }
+
+    let noon = try Date("2026-03-20T12:00:00Z", strategy: .iso8601)
+    let spin = Spin()
+    spin.lat = 0
+    for (hours, longitude) in [(-6, 90.0), (0, 0.0), (6, -90.0), (12, -180.0)] {
+        let sun = Way.sun(at: noon.addingTimeInterval(Double(hours) * 3600))
+        spin.lon = longitude
+        #expect(spin.turn(sun).z > 0.99)
+        spin.lon += 180
+        #expect(spin.turn(sun).z < -0.99)
+    }
+}
+
+@Test func globeFocusSurvivesClockChanges() {
+    let spin = Spin()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    spin.step(now, drift: false, still: false)
+    spin.goal = (40, 60)
+    spin.step(now - 3600, drift: false, still: false)
+    #expect(spin.lat == 18 && spin.lon == 0)
+    spin.step(now - 3599, drift: false, still: false)
+    #expect(spin.lat > 18 && spin.lat < 40 && spin.lon > 0 && spin.lon < 60)
+    spin.step(now - 7200, drift: false, still: true)
+    #expect(spin.lat == 40 && spin.lon == 60 && spin.goal == nil)
+}
+
 #if os(macOS)
 /// 开始说一次，结束说一次；第一次打开不翻旧账，睡醒后只补说还没完的。
 @Test func incidentsAreToldOnce() throws {
