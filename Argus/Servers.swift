@@ -1,37 +1,97 @@
 // 服务器：四张总数卡、两张一行的服务器卡，与一台服务器的详情（事实、曲线、它探测的服务）。
 
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// 只在本进程传递卡片编号，且只认同一个服务器页面发起的拖动。
+nonisolated private struct ServerDrag: Codable, Transferable {
+    let page: UUID
+    let id: Int
+
+    private static let type = UTType(tag: "application/vnd.jianunifiedsystem.argus.server-position+json",
+                                     tagClass: .mimeType, conformingTo: .data) ?? .json
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: type).visibility(.ownProcess)
+    }
+}
 
 struct ServersView: View {
     enum Only: String, CaseIterable { case all, online, offline }
-    enum Order: String, CaseIterable { case `default`, name, cpu, mem, disk, up, down }
+    enum Order: String, CaseIterable { case `default`, custom, name, cpu, mem, disk, up, down }
 
     @Environment(Argus.self) private var argus
+    @Environment(\.accessibilityReduceMotion) private var still
     @State private var only = Only.all
     @AppStorage("servers.order") private var order = Order.default
+    @AppStorage("servers.custom") private var custom = ""
+    @State private var page = UUID()
+    @State private var target: Int?
     @State private var adding = false
     @State private var task: ServerTask?
 
-    private var shown: [Server] {
-        let list = argus.servers.filter { only == .all || $0.online == (only == .online) }
-        return switch order {
-        case .default: list
-        case .name: list.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        default: list.sorted { figure($0) > figure($1) }
+    /// 先排整页，再筛选。隐藏的服务器仍占着原来的位置。
+    struct Cards {
+        let shown: [Server]
+        private let ids: [Int]
+        private let slots: [Int]
+
+        init(_ frame: [Server], order: Order, only: Only, custom: String) {
+            func figure(_ s: Server) -> Double {
+                guard let x = s.state else { return -1 }
+                return switch order {
+                case .mem: s.memory
+                case .disk: s.storage
+                case .up: x.netOutSpeed
+                case .down: x.netInSpeed
+                default: x.cpu
+                }
+            }
+            // 即使异常帧重复发来同一台机器，也只给它一个位置。
+            var left: [Int: Server] = [:]
+            var servers: [Server] = []
+            for s in frame where left[s.id] == nil {
+                left[s.id] = s
+                servers.append(s)
+            }
+            let sorted: [Server]
+            switch order {
+            case .default: sorted = servers
+            case .custom:
+                // 每张卡片只取一次，已删除的跳过，新来的按后端顺序接在最后。
+                let kept = custom.split(separator: ",").compactMap { Int($0) }.compactMap { left.removeValue(forKey: $0) }
+                sorted = kept + servers.filter { left[$0.id] != nil }
+            case .name: sorted = servers.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            default: sorted = servers.sorted { figure($0) > figure($1) }
+            }
+            ids = sorted.map(\.id)
+            slots = sorted.indices.filter { only == .all || sorted[$0].online == (only == .online) }
+            shown = slots.map { sorted[$0] }
         }
-    }
-    private func figure(_ s: Server) -> Double {
-        guard let x = s.state else { return -1 }
-        return switch order {
-        case .mem: s.memory
-        case .disk: s.storage
-        case .up: x.netOutSpeed
-        case .down: x.netInSpeed
-        default: x.cpu
+
+        var saved: String { ids.map(String.init).joined(separator: ",") }
+
+        /// 菜单打开之后排名可能已变，点击时再找这张卡的邻居。
+        func moving(_ id: Int, by step: Int) -> String? {
+            guard step == -1 || step == 1, let i = shown.firstIndex(where: { $0.id == id }),
+                  shown.indices.contains(i + step) else { return nil }
+            return moving(id, onto: shown[i + step].id)
+        }
+
+        func moving(_ id: Int, onto target: Int) -> String? {
+            var visible = shown.map(\.id)
+            guard id != target, let from = visible.firstIndex(of: id), let to = visible.firstIndex(of: target) else { return nil }
+            visible.insert(visible.remove(at: from), at: to)
+            var result = ids
+            for (slot, item) in zip(slots, visible) { result[slot] = item }
+            return result.map(String.init).joined(separator: ",")
         }
     }
 
+    private var cards: Cards { Cards(argus.servers, order: order, only: only, custom: custom) }
+
     var body: some View {
+        let list = cards
         Group {
             if argus.snap == nil {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 300)
@@ -39,19 +99,21 @@ struct ServersView: View {
                 Blank(title: t("overview.empty_title"), text: t("app.empty_servers"), icon: "server.rack")
             } else {
                 tiles
-                if shown.isEmpty {
+                if list.shown.isEmpty {
                     Text(t(only == .offline ? "overview.none_offline" : "overview.none"))
                         .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: Room.card), spacing: 10)], spacing: 10) {
-                    ForEach(shown) { s in
-                        NavigationLink(value: Page.server(s.id)) { ServerCard(server: s) }.pressable()
-                            .contextMenu { ServerMenu(server: s) { task = $0 } }
+                    ForEach(Array(list.shown.enumerated()), id: \.element.id) { i, s in
+                        card(s, at: i, count: list.shown.count)
                     }
                 }
             }
         }
         .page()
+        .onChange(of: order == .custom ? list.saved : "", initial: true) { _, ids in
+            if !ids.isEmpty, ids != custom { custom = ids }
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -71,6 +133,52 @@ struct ServersView: View {
         }
         .sheet(isPresented: $adding) { AddServer() }
         .sheet(item: $task) { $0.form }
+    }
+
+    private func card(_ s: Server, at i: Int, count: Int) -> some View {
+        NavigationLink(value: Page.server(s.id)) { ServerCard(server: s, movable: count > 1) }.pressable()
+            .contextMenu {
+                if count > 1 {
+                    moves(s.id, at: i, count: count)
+                    Divider()
+                }
+                ServerMenu(server: s) { task = $0 }
+            }
+            .accessibilityActions { moves(s.id, at: i, count: count) }
+            .overlay {
+                if target == s.id {
+                    RoundedRectangle(cornerRadius: Room.round, style: .continuous)
+                        .strokeBorder(Color.azure, lineWidth: 2).allowsHitTesting(false)
+                }
+            }
+            .draggable(ServerDrag(page: page, id: s.id)) {
+                Image(systemName: "server.rack").font(.title).foregroundStyle(Color.azure).padding().card()
+            }
+            .dropDestination(for: ServerDrag.self) { items, _ in
+                target = nil
+                guard items.count == 1, let item = items.first, item.page == page else { return false }
+                return apply(cards.moving(item.id, onto: s.id))
+            } isTargeted: { over in
+                if over { target = s.id } else if target == s.id { target = nil }
+            }
+    }
+
+    @ViewBuilder private func moves(_ id: Int, at i: Int, count: Int) -> some View {
+        if i > 0 {
+            Button(t("overview.move_up"), systemImage: "arrow.up") { apply(cards.moving(id, by: -1)) }
+        }
+        if i + 1 < count {
+            Button(t("overview.move_down"), systemImage: "arrow.down") { apply(cards.moving(id, by: 1)) }
+        }
+    }
+
+    @discardableResult private func apply(_ ids: String?) -> Bool {
+        guard let ids else { return false }
+        withAnimation(still ? nil : .snappy(duration: 0.22)) {
+            custom = ids
+            order = .custom
+        }
+        return true
     }
 
     private var tiles: some View {
@@ -113,6 +221,7 @@ extension Server {
 struct ServerCard: View {
     @Environment(Argus.self) private var argus
     var server: Server
+    var movable: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Room.wide ? 9 : 7) {
@@ -121,9 +230,10 @@ struct ServerCard: View {
                     name
                     Spacer(minLength: 8)
                     about
+                    grip
                 }
             } else {
-                HStack(spacing: 6) { name }
+                HStack(spacing: 6) { name; Spacer(minLength: 0); grip }
                 HStack(spacing: 5) { about; Spacer(minLength: 0) }.frame(height: 16)
             }
             // 不在线的也按有读数的那样排，只是看不见：同一组卡片一样大
@@ -137,6 +247,13 @@ struct ServerCard: View {
         .card()
         .accessibilityElement(children: .combine)
         .accessibilityHint(t(server.online ? "server.online" : "server.offline"))
+    }
+
+    @ViewBuilder
+    private var grip: some View {
+        if movable {
+            Image(systemName: "line.3.horizontal").font(.caption).foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder

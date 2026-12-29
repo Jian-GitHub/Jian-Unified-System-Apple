@@ -418,7 +418,6 @@ struct OriginView: View {
     var origins: Origins
     var span: FlowSpan
     @Environment(Argus.self) private var argus
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let look = argus.look
@@ -445,13 +444,9 @@ struct OriginView: View {
                         Text(t("traffic.globe.sum", ["m": String(lands.count)])).font(.caption).foregroundStyle(Color.quiet)
                     }
                     .accessibilityElement(children: .combine)
-                    FlowLayout(spacing: 14) {
+                    HStack(spacing: 14) {
                         key(.series[0], "traffic.globe.key_from")
                         if !origins.homes.isEmpty { key(.up, "traffic.globe.key_home") }
-                        HStack(spacing: 6) {
-                            daylightKey
-                            Text(t("traffic.globe.key_daylight")).font(.caption).foregroundStyle(Color.quiet)
-                        }
                     }
                     .padding(.top, 9)
                 }
@@ -467,16 +462,6 @@ struct OriginView: View {
                     .font(.caption).foregroundStyle(Color.quiet)
             }
         }
-    }
-
-    private var daylightKey: some View {
-        Circle().fill(LinearGradient(colors: [Color(0xFFFFFF, 0x141A26), Color(0xDFEBFB, 0x1B2A42)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                Circle().fill(LinearGradient(colors: [GlobeNight.color.opacity(0), GlobeNight.color.opacity(GlobeNight.opacity(scheme))],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-            }
-            .frame(width: 11, height: 11)
     }
 
     private func key(_ color: Color, _ name: String) -> some View {

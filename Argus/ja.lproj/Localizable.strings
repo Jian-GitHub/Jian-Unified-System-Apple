@@ -183,6 +183,8 @@
 "network.by_service" = "サービス別の遅延";
 
 "overview.empty_title" = "サーバーがまだありません";
+"overview.move_down" = "下に移動";
+"overview.move_up" = "上に移動";
 "overview.network" = "ネットワーク";
 "overview.none" = "条件に合うサーバーはありません。";
 "overview.none_offline" = "オフラインのサーバーはありません。";
@@ -190,6 +192,7 @@
 "overview.online" = "オンライン";
 "overview.sort" = "並べ替え";
 "overview.sorts.cpu" = "CPU";
+"overview.sorts.custom" = "カスタム順";
 "overview.sorts.default" = "既定の順";
 "overview.sorts.disk" = "ディスク";
 "overview.sorts.down" = "ダウンロード";
@@ -402,7 +405,6 @@
 "traffic.globe.inside_why" = "自分のネットワークからのため、地図にはありません";
 "traffic.globe.key_from" = "発信元";
 "traffic.globe.key_home" = "あなたのサーバー";
-"traffic.globe.key_daylight" = "現在の昼夜";
 "traffic.globe.no_city" = "不明な都市";
 "traffic.globe.none" = "この期間に発信元のわかるリクエストはありません。";
 "traffic.globe.nowhere" = "不明";

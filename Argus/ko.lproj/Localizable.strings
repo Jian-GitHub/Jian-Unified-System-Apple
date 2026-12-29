@@ -183,6 +183,8 @@
 "network.by_service" = "서비스별 지연 시간";
 
 "overview.empty_title" = "아직 서버가 없습니다";
+"overview.move_down" = "아래로 이동";
+"overview.move_up" = "위로 이동";
 "overview.network" = "네트워크";
 "overview.none" = "조건에 맞는 서버가 없습니다.";
 "overview.none_offline" = "오프라인 서버가 없습니다.";
@@ -190,6 +192,7 @@
 "overview.online" = "온라인";
 "overview.sort" = "정렬";
 "overview.sorts.cpu" = "CPU";
+"overview.sorts.custom" = "사용자 지정 순서";
 "overview.sorts.default" = "기본 순서";
 "overview.sorts.disk" = "디스크";
 "overview.sorts.down" = "다운로드";
@@ -402,7 +405,6 @@
 "traffic.globe.inside_why" = "내 네트워크에서 온 요청이라 지도에 없습니다";
 "traffic.globe.key_from" = "출발지";
 "traffic.globe.key_home" = "내 서버";
-"traffic.globe.key_daylight" = "현재 낮과 밤";
 "traffic.globe.no_city" = "알 수 없는 도시";
 "traffic.globe.none" = "이 기간에는 출발지를 알 수 있는 요청이 없습니다.";
 "traffic.globe.nowhere" = "알 수 없음";

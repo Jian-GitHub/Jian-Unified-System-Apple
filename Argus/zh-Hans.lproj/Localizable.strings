@@ -183,6 +183,8 @@
 "network.by_service" = "各项服务的延迟";
 
 "overview.empty_title" = "还没有服务器";
+"overview.move_down" = "下移";
+"overview.move_up" = "上移";
 "overview.network" = "网络";
 "overview.none" = "没有符合条件的服务器。";
 "overview.none_offline" = "没有离线的服务器。";
@@ -190,6 +192,7 @@
 "overview.online" = "在线服务器";
 "overview.sort" = "排序";
 "overview.sorts.cpu" = "CPU";
+"overview.sorts.custom" = "自定义顺序";
 "overview.sorts.default" = "默认顺序";
 "overview.sorts.disk" = "磁盘";
 "overview.sorts.down" = "下载速度";
@@ -402,7 +405,6 @@
 "traffic.globe.inside_why" = "内网请求不在地球上显示";
 "traffic.globe.key_from" = "来源地";
 "traffic.globe.key_home" = "服务器";
-"traffic.globe.key_daylight" = "实时昼夜";
 "traffic.globe.no_city" = "城市未知";
 "traffic.globe.none" = "所选时段暂无请求来源数据。";
 "traffic.globe.nowhere" = "未知位置";

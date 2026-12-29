@@ -90,6 +90,79 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
     #expect(try String(decoding: Api.encoder.encode(ServerDraft(name: "a")), as: UTF8.self).contains("\"expires_on\":null"))
 }
 
+private func testServer(_ id: Int, cpu: Double? = nil) -> Server {
+    let reading = cpu.map {
+        Reading(cpu: $0, mem: 0, swap: 0, disk: 0, load: [], netIn: 0, netOut: 0, netInSpeed: 0, netOutSpeed: 0,
+                tcp: 0, udp: 0, procs: 0)
+    }
+    return Server(id: id, name: "Server \(id)", original: "Node \(id)", sort: 0, region: "", plan: "", online: cpu != nil,
+                  lastSeen: 0, state: reading)
+}
+
+@Test func customCardsStartFromTheVisibleSortAndFollowIDs() throws {
+    let servers = [testServer(6, cpu: 10), testServer(2), testServer(4, cpu: 70), testServer(8, cpu: 90)]
+    let cpu = ServersView.Cards(servers, order: .cpu, only: .all, custom: "2,4,6,8")
+    #expect(cpu.saved == "8,4,6,2")
+    let saved = try #require(cpu.moving(8, onto: 6))
+    #expect(saved == "4,6,8,2")
+    #expect(ServersView.Cards(servers, order: .default, only: .all, custom: saved).saved == "6,2,4,8")
+    #expect(ServersView.Cards(servers, order: .name, only: .all, custom: saved).saved == "2,4,6,8")
+    // 下一帧默认顺序与 CPU 排名都变了，4 改名，8 离开，1 新增。
+    var changed = [testServer(1, cpu: 99), testServer(2, cpu: 80), testServer(6, cpu: 50), testServer(4, cpu: 1)]
+    changed[3].name = "New alias"
+    let restored = ServersView.Cards(changed, order: .custom, only: .all, custom: saved)
+    #expect(restored.saved == "4,6,2,1")
+    #expect(restored.shown.first?.name == "New alias")
+    #expect(restored.shown.first?.state?.cpu == 1)
+}
+
+@Test func filteredCardsKeepTheHiddenSlots() {
+    let servers = [testServer(1, cpu: 1), testServer(2), testServer(3, cpu: 3), testServer(4), testServer(5, cpu: 5)]
+    let online = ServersView.Cards(servers, order: .default, only: .online, custom: "")
+    #expect(online.moving(5, onto: 1) == "5,2,1,4,3")
+    #expect(online.moving(1, onto: 5) == "3,2,5,4,1")
+    #expect(online.moving(2, onto: 5) == nil)
+    #expect(online.moving(1, onto: 4) == nil)
+    #expect(online.moving(1, onto: 1) == nil)
+    #expect(online.moving(99, onto: 3) == nil)
+    let offline = ServersView.Cards(servers, order: .custom, only: .offline, custom: "3,2,5,4,1")
+    #expect(offline.moving(4, onto: 2) == "3,4,5,2,1")
+    #expect(offline.moving(4, by: -1) == "3,4,5,2,1")
+    #expect(offline.moving(1, by: 1) == nil)
+}
+
+@Test func cardMenuMovesOnePlaceInTheLatestRanking() {
+    let before = [testServer(1, cpu: 80), testServer(2, cpu: 50), testServer(3, cpu: 20)]
+    let menu = ServersView.Cards(before, order: .cpu, only: .all, custom: "")
+    let id = menu.shown[1].id
+    #expect(menu.moving(id, by: -1) == "2,1,3")
+    let after = [testServer(1, cpu: 20), testServer(2, cpu: 50), testServer(3, cpu: 80)]
+    let latest = ServersView.Cards(after, order: .cpu, only: .all, custom: "")
+    #expect(latest.moving(id, by: -1) == "2,3,1")
+    #expect(latest.moving(id, by: 1) == "3,1,2")
+    #expect(latest.moving(3, by: -1) == nil)
+    #expect(latest.moving(1, by: 1) == nil)
+    #expect(latest.moving(99, by: 1) == nil)
+}
+
+@Test func cardFramesKeepOnlyOneCopyOfEachServer() {
+    let frame = [testServer(1, cpu: 10), testServer(2), testServer(1, cpu: 90), testServer(2), testServer(3)]
+    for order in ServersView.Order.allCases {
+        let cards = ServersView.Cards(frame, order: order, only: .all, custom: "3,1,1")
+        #expect(cards.shown.count == 3)
+        #expect(Set(cards.shown.map(\.id)) == [1, 2, 3])
+        #expect(cards.shown.first { $0.id == 1 }?.state?.cpu == 10)
+    }
+    #expect(ServersView.Cards(frame, order: .custom, only: .all, custom: "3,1,1").saved == "3,1,2")
+}
+
+@Test func invalidSavedCardIDsDoNotHideOrDuplicateServers() {
+    let cards = ServersView.Cards([testServer(2), testServer(1), testServer(3)], order: .custom, only: .all,
+                                  custom: "missing,,99,3,3,0,-1,101")
+    #expect(cards.saved == "3,2,1")
+    #expect(ServersView.Cards([], order: .custom, only: .all, custom: "3,2,1").shown.isEmpty)
+}
+
 @Test func foldingKeepsTheTraffic() throws {
     let flow: Flow = try reply("traffic")
     let (nodes, edges) = Sift.fold(flow.nodes, flow.edges, .ns, [])

@@ -183,6 +183,8 @@
 "network.by_service" = "Latency by Service";
 
 "overview.empty_title" = "No servers yet";
+"overview.move_down" = "Move Down";
+"overview.move_up" = "Move Up";
 "overview.network" = "Network";
 "overview.none" = "No servers match.";
 "overview.none_offline" = "No servers are offline.";
@@ -190,6 +192,7 @@
 "overview.online" = "Online";
 "overview.sort" = "Sort";
 "overview.sorts.cpu" = "CPU";
+"overview.sorts.custom" = "Custom";
 "overview.sorts.default" = "Default";
 "overview.sorts.disk" = "Disk";
 "overview.sorts.down" = "Download";
@@ -402,7 +405,6 @@
 "traffic.globe.inside_why" = "From your own network, not on the map";
 "traffic.globe.key_from" = "Origin";
 "traffic.globe.key_home" = "Your servers";
-"traffic.globe.key_daylight" = "Live day & night";
 "traffic.globe.no_city" = "Unknown city";
 "traffic.globe.none" = "No requests with a known origin in this period.";
 "traffic.globe.nowhere" = "Unknown";
