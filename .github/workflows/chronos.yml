@@ -1,0 +1,81 @@
+# Chronos：动到它的推送都编译 iOS 与 macOS 两版、跑测试、走一遍手势并截图；进了 main 默认发布。
+# 两版都没有开发者账号签名：iOS 安装包自己签，macOS 那份只有本机签名，第一次打开要在系统设置里放行。
+name: chronos
+on:
+  push: { paths: ["Chronos/**", "Tests/Chronos*", "project.yml", ".github/workflows/chronos.yml"] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "chronos-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: XcodeGen   # 直接取发布包：Homebrew 已不再支持 Intel
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/x.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/x.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP" && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: iOS 安装包
+        run: |
+          xcodebuild build -project JUS.xcodeproj -scheme Chronos -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build -quiet CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/Chronos.app Payload/
+          zip -qry Chronos.ipa Payload
+      - name: macOS 应用
+        run: |
+          xcodebuild build -project JUS.xcodeproj -scheme ChronosMac -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build -quiet CODE_SIGN_IDENTITY=- CURRENT_PROJECT_VERSION=${{ github.run_number }}
+          ditto -c -k --keepParent build/Build/Products/Release/Chronos.app Chronos-macOS.zip
+          lipo -archs build/Build/Products/Release/Chronos.app/Contents/MacOS/Chronos; ls -l Chronos.ipa Chronos-macOS.zip
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apps
+          path: |
+            Chronos.ipa
+            Chronos-macOS.zip
+      - name: 测试与截图
+        run: |
+          xcodebuild test -project JUS.xcodeproj -scheme ChronosMac -destination platform=macOS -derivedDataPath build -resultBundlePath mac.xcresult CODE_SIGN_IDENTITY=-
+      - run: xcrun xcresulttool export attachments --path mac.xcresult --output-path shots
+        if: always()
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: shots-mac, path: shots, if-no-files-found: ignore }
+
+  phone:
+    runs-on: macos-26   # Intel 上的模拟器太慢，走不了界面
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: XcodeGen
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/x.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/x.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP" && "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: 走一遍手势并截图
+        run: |
+          PHONE=$(xcrun simctl list devices available -j | python3 tools/phone.py 'Pro$')
+          xcrun simctl boot "$PHONE" &
+          xcodebuild build-for-testing -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build -quiet
+          xcrun simctl bootstatus "$PHONE"   # 没开完机就测，应用会启动超时
+          xcodebuild test-without-building -project JUS.xcodeproj -scheme Chronos -destination "id=$PHONE" -derivedDataPath build -resultBundlePath phone.xcresult
+      - run: xcrun xcresulttool export attachments --path phone.xcresult --output-path shots
+        if: always()
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: shots-ios, path: shots, if-no-files-found: ignore }
+
+  publish:
+    needs: [mac, phone]
+    if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: apps }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        # 不占“最新版本”：README 里 Argus 的下载链接指着它
+        run: gh release create "chronos-${{ github.run_number }}" Chronos.ipa Chronos-macOS.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Chronos ${{ github.run_number }}" --generate-notes --latest=false

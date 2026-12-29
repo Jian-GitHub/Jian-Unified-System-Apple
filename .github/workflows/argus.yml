@@ -1,10 +1,10 @@
-# Argus：每次推送都编译、跑单元测试，都过了就发布两个安装包：没签名的 Argus.ipa（装的时候用自己的 Apple ID 签）与临时签名的 Argus.dmg。
+# Argus：主分支的相关推送编译并运行单元测试，默认发布两个安装包：没签名的 Argus.ipa（装的时候用自己的 Apple ID 签）与临时签名的 Argus.dmg。
 # 用 Intel 的机器：苹果芯片的那一池紧张，15 分钟没排上就算失败，Intel 几秒就分到。它的模拟器太慢，走不了界面。
 # 所以走一遍界面、逐页截图放在手动运行里，用苹果芯片的机器，合进 main 之前跑；没排上由 retry.yml 重来。
 # 折叠屏的模拟器只在 Xcode 27 的机器上有，那种机器更少，勾了 fold 才走。
 name: argus
 on:
-  push: { branches: [main], paths-ignore: ["**.md"] }
+  push: { branches: [main], paths-ignore: ["**.md", "Chronos/**", "Tests/Chronos*", ".github/workflows/chronos.yml"] }
   pull_request:
   workflow_dispatch:
     inputs:
@@ -143,7 +143,7 @@ jobs:
 
   publish:
     needs: [app, mac]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip release]')
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
