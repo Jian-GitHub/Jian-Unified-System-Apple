@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import LocalAuthentication
+import SwiftUI
 import Testing
 @testable import Argus
 
@@ -169,6 +170,22 @@ private func reply<T: Decodable>(_ name: String, as: T.Type = T.self) throws -> 
         #expect(spin.turn(sun).z > 0.99)
         spin.lon += 180
         #expect(spin.turn(sun).z < -0.99)
+    }
+}
+
+/// 正对太阳时，黄昏只在球缘。转过半圈，圆心应当落入夜面。
+@Test func globeShadowMatchesSolarAltitude() {
+    for z in [-1.0, -0.998, -0.6, 0, 0.6, 0.998, 1] {
+        let a = sqrt(1 - z * z)
+        for (t, length) in GlobeNight.steps {
+            let path = GlobeNight.shadow(radius: 1000, a: a, b: z, t: t, length: length).cgPath
+            for (x, y) in [(0.0, 0.0), (0.5, 0.6), (-0.5, 0.6), (0.8, -0.3), (-0.8, 0.3), (0.999, 0), (-0.999, 0)] {
+                let light = a * x + z * sqrt(1 - x * x - y * y)
+                guard abs(light - t) > 0.01 else { continue } // 跳过曲线近似误差范围
+                let shaded = path.contains(CGPoint(x: 1000 * x, y: 1000 * y), using: .evenOdd)
+                #expect(shaded == (light < t))
+            }
+        }
     }
 }
 
